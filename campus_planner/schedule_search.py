@@ -149,5 +149,14 @@ def _rank_key(plan: Plan) -> tuple:
 
 
 def format_search_result(result: SearchResult, top: int = 3) -> str:
-    """R39 文字輸出：可行課表數、檢查組合數與前 top 名。TDD Red：尚未實作。"""
-    raise NotImplementedError
+    """R39 文字輸出：可行課表數、檢查組合數與前 top 名；沒有可行課表時列出原因（R40）。"""
+    if not result.plans:
+        return "\n".join(["搜尋失敗："] + [f"  {problem}" for problem in result.problems])
+    shown = result.plans[:top]
+    lines = [f"可行課表 {len(result.plans)} 個（檢查 {result.checked} 組），顯示前 {len(shown)} 名："]
+    for rank, plan in enumerate(shown, 1):
+        st = plan.stats
+        lines.append(f"第 {rank} 名｜{plan.score:g} 分｜{'、'.join(plan.course_ids)}｜{plan.credits} 學分")
+        lines.append(f"  到校 {st.days} 天｜空堂 {st.gaps} 節｜早八 {st.early} 天｜時段外 {st.outside} 節｜"
+                     f"偏好課程 {st.favorite_ratio:.0%}")
+    return "\n".join(lines)

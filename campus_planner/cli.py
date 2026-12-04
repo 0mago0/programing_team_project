@@ -13,14 +13,16 @@ from .course_filter import FilterCriteria, filter_courses, format_filter_result
 from .data_manager import SchoolCatalog, find_courses, remaining_seats
 from .enrollment import drop_course, enroll_course, format_check_result
 from .models import TimeSlot
+from .schedule_search import SearchRequest, Weights, find_schedules, format_search_result
 from .storage import load_data, save_data
 from .timetable import build_student_timetable, find_free_blocks, render_timetable, timetable_stats
 
 MENU = """
-==== 校園選課與課表規劃系統 v1.0 ====
+==== 校園選課與課表規劃系統 v1.1 ====
 1. 查詢課程        2. 加選課程        3. 退選課程
 4. 個人課表與空堂  5. 報名活動        6. 多條件篩選課程
 7. 查詢可用教室    8. 儲存資料        9. 載入資料
+10. 最佳課表搜尋（F7）
 0. 離開"""
 
 
@@ -37,6 +39,16 @@ def _slots(text: str) -> list[TimeSlot]:
 
 def _ints(text: str) -> list[int]:
     return [int(x) for x in text.replace(",", " ").split()]
+
+
+def _weights(text: str) -> Weights:
+    """「10 5 8 2 20」轉成權重；空白使用預設權重。"""
+    if not text.strip():
+        return Weights()
+    values = [float(x) for x in text.replace(",", " ").split()]
+    if len(values) != 5:
+        raise ValueError("權重需輸入 5 個數字（天數 空堂 早八 時段外 偏好課程）")
+    return Weights(*values)
 
 
 def run_menu(catalog: SchoolCatalog, ask: Callable[[str], str] = input,
@@ -88,6 +100,18 @@ def run_menu(catalog: SchoolCatalog, ask: Callable[[str], str] = input,
                 say("可用教室：" + ("、".join(r.room_id for r in result.available) or "無"))
                 for room_id, reasons in result.unmet.items():
                     say(f"  {room_id} 不符合：{'；'.join(reasons)}")
+            elif choice == "10":
+                req = SearchRequest(
+                    required=ask("必修課程代號（空白分隔）：").split(),
+                    electives=ask("候選選修課程代號（空白分隔）：").split(),
+                    min_credits=int(ask("最低學分：").strip() or 0),
+                    max_credits=int(ask("最高學分：").strip() or 25),
+                    forbidden=_slots(ask("不可上課時段（例如 1-1 1-2）：")),
+                    favorites=ask("偏好課程代號（空白分隔）：").split(),
+                    preferred_periods=ask("偏好節次（例如 5 6 7 8）：").split(),
+                    weights=_weights(ask("權重：天數 空堂 早八 時段外 偏好課程（空白使用預設 10 5 8 2 20）：")),
+                )
+                say(format_search_result(find_schedules(catalog, req)))
             elif choice == "8":
                 path = ask("儲存位置（.json 檔或 CSV 資料夾）：").strip()
                 say("已儲存：" + "、".join(p.name for p in save_data(Path(path), catalog)))
@@ -101,6 +125,6 @@ def run_menu(catalog: SchoolCatalog, ask: Callable[[str], str] = input,
                 else:
                     say("沒有載入任何資料，保留原本的資料")
             else:
-                say("請輸入 0～9")
+                say("請輸入 0～10")
         except (ValueError, KeyError) as exc:
             say(f"輸入有誤：{exc}")
