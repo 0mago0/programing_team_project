@@ -152,7 +152,7 @@ RULES = [
     ["R37", "評分公式", "分數 = 100 − 10 × 到校天數 − 5 × 空堂 − 8 × 早八 − 2 × 偏好時段外 ＋ 20 × 偏好課程比例；"
                         "10、5、8、2、20 為預設權重，使用者可調整，分數越高越好", "已確認"],
     ["R38", "排序與同分", "依分數由高到低；同分時依序比較到校天數少、空堂少、學分多，最後以課程代號字典序，確保結果固定", "已確認"],
-    ["R39", "輸出內容", "回傳全部可行課表（已排序）、每個課表的學分、各項統計、分數與扣分明細，以及檢查過的組合數；選單顯示前 3 名", "已確認"],
+    ["R39", "輸出內容", "回傳全部可行課表（已排序）、每個課表的學分、分數與各項統計（到校天數、空堂、早八、偏好時段外、偏好課程比例），以及檢查過的組合數；選單顯示前 3 名。扣分可由各項統計乘上權重推得，不另外輸出明細（第 10 週修改）", "已確認"],
     ["R40", "無解原因", "F5 可行性檢查有問題時直接列出（條件矛盾、必修衝堂或額滿、必修在禁止時段、學分無法滿足）；"
                         "F5 可行但搜尋不到時，列出被排除組合的原因統計（衝堂、學分不足、學分超過）", "已確認"],
     ["R41", "權重影響", "調整權重後重新排序，並以範例說明推薦結果如何改變（見 2.3.2）", "已確認"],
@@ -186,7 +186,7 @@ INTERFACE = [
     ["hits_forbidden(courses, forbidden) → list[TimeSlot]", "落在不可上課時段的時段（R33-5）", "F"],
     ["violations(catalog, courses, required) → list[str]", "衝堂、缺必修、額滿（R33-1、2、4），沿用 F2 時段比對與 F1 剩餘名額", "C"],
     ["schedule_stats(courses, preferred_periods, favorites) → ScheduleStats", "到校天數、空堂、早八、偏好時段外、偏好課程比例（R36）", "D"],
-    ["score(stats, weights) → tuple[float, list[str]]", "分數與扣分明細（R37）", "C"],
+    ["score(stats, weights) → float", "R37 分數；權重省略時用預設值（寫在 search/violations.py）", "C"],
     ["find_schedules(catalog, request) → SearchResult", "輸入檢查、F5 事先篩選、搜尋、排序、無解原因（R32、R34、R35、R38～R40）", "E"],
     ["format_search_result(result, top=3) → str", "文字輸出；cli.py 新增 F7 選單選項（R39）", "A"],
 ]
@@ -194,13 +194,17 @@ INTERFACE = [
 FILES = [
     ["檔案", "內容", "負責", "狀態"],
     ["campus_planner/search/types.py", "共用資料結構 Weights、SearchRequest、ScheduleStats、Plan、SearchResult", "A", "已完成"],
-    ["campus_planner/schedule_search.py", "F7 對外入口；find_schedules（E）、format_search_result（A）", "A、E", "骨架已完成"],
-    ["tests/f7_data.py", "2.3.2 範例資料（M1、E1～E5）與人工預期解，供各測試共用", "B", "待完成（其他測試需要）"],
+    ["campus_planner/schedule_search.py", "F7 對外入口；find_schedules（E）、format_search_result（A）", "A、E", "已完成"],
+    ["tests/f7_data.py", "2.3.2 範例資料（M1、E1～E5）與人工預期解，供各測試共用", "B", "已完成"],
     ["search/credits.py ＋ tests/test_f7_credits.py", "credits_within", "B", "待 TDD"],
-    ["search/forbidden.py ＋ tests/test_f7_forbidden.py", "hits_forbidden", "F", "待 TDD"],
-    ["search/violations.py ＋ tests/test_f7_violations.py", "violations、score", "C", "待 TDD"],
-    ["search/stats.py ＋ tests/test_f7_stats.py", "schedule_stats", "D", "待 TDD"],
-    ["tests/test_f7_search.py", "find_schedules 搜尋與排序", "E", "待 TDD"],
+    ["search/forbidden.py ＋ tests/test_f7_forbidden.py", "hits_forbidden", "F", "已完成（TDD）"],
+    ["search/violations.py ＋ tests/test_f7_violations.py", "violations", "C", "已完成（TDD）"],
+    ["search/violations.py ＋ tests/test_f7_score.py", "score", "C", "已完成（TDD）"],
+    ["search/stats.py ＋ tests/test_f7_stats.py", "schedule_stats", "D", "已完成（TDD）"],
+    ["tests/test_f7_search.py", "find_schedules 搜尋與排序", "E", "已完成（TDD）"],
+    ["tests/test_f7_menu.py", "format_search_result 與選單選項 10", "A", "已完成（TDD）"],
+    ["tests/test_f7_edge_c.py", "無解與邊界情境（非 TDD）", "C", "已完成"],
+    ["tests/test_f7_edge_f.py", "無解與邊界情境（非 TDD）", "F", "待上傳"],
     ["tests/test_f7_types.py", "資料結構預設值（4 項）", "A", "已完成"],
 ]
 
@@ -220,6 +224,7 @@ CHANGES = [
     ["2026/12/04", "課表統計", "timetable_stats 只能計算已選課的學生", "新增 schedule_stats 計算任意一組課程，空堂定義不變", "F7 需要評估尚未選的候選課表"],
     ["2026/12/04", "開發方式", "先實作再補測試", "新增功能採 TDD", "作業規範第 10 週起"],
     ["2026/12/04", "分工", "五人", "六人（F 加入，F9、F10 移回 F）", "第 8 週新成員加入"],
+    ["2026/12/05", "評分函式介面", "score 回傳分數與扣分明細", "score 只回傳分數；輸出改列各項統計，扣分由統計乘上權重推得（R39）", "實作時團隊決定簡化介面，統計已足以說明扣分原因"],
 ]
 
 FEATURES = [

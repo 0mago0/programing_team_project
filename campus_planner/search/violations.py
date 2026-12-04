@@ -1,9 +1,12 @@
-"""F7 限制檢查：衝堂、缺必修、額滿（規格 R33-1、R33-2、R33-4）。"""
+"""F7 限制檢查：衝堂、缺必修、額滿（規格 R33-1、R33-2、R33-4）與評分（R37）。"""
 from __future__ import annotations
 
 from ..data_manager import SchoolCatalog, remaining_seats
 from ..enrollment import DAY_NAMES, Conflict, _group_overlaps
 from ..models import Course
+from .types import ScheduleStats, Weights
+
+BASE_SCORE = 100.0
 
 
 def _conflict_errors(courses: list[Course]) -> list[str]:
@@ -52,3 +55,18 @@ def violations(
         + _missing_required_errors(courses, required)
         + _full_course_errors(catalog, courses)
     )
+
+
+def _penalty(stats: ScheduleStats, weights: Weights) -> float:
+    return (
+        weights.days * stats.days
+        + weights.gaps * stats.gaps
+        + weights.early * stats.early
+        + weights.outside * stats.outside
+    )
+
+
+def score(stats: ScheduleStats, weights: Weights | None = None) -> float:
+    """R37 評分函式：分數 = 100 - 扣分項 + 偏好加分。"""
+    active_weights = weights if weights is not None else Weights()
+    return BASE_SCORE - _penalty(stats, active_weights) + active_weights.favorite * stats.favorite_ratio
