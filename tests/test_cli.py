@@ -48,7 +48,7 @@ def test_exit_immediately(catalog: SchoolCatalog) -> None:
 
 def test_invalid_input_does_not_crash(catalog: SchoolCatalog) -> None:
     _, text = run(catalog, ["x", "4", "S999", "6", "", "abc", "0"])
-    assert "請輸入 0～9" in text
+    assert "請輸入 0～10" in text   # 第 10 週新增選項 10（F7）
     assert "輸入有誤：學生 S999 不存在" in text
     assert "輸入有誤：invalid literal for int()" in text
 

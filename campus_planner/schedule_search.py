@@ -15,7 +15,7 @@ from .models import PERIOD_ORDER, Course
 from .search.types import MAX_ELECTIVES, Plan, ScheduleStats, SearchRequest, SearchResult, Weights
 
 __all__ = ["MAX_ELECTIVES", "Plan", "ScheduleStats", "SearchRequest", "SearchResult", "Weights",
-           "find_schedules"]
+           "find_schedules", "format_search_result"]
 
 # R40 被排除組合的原因（依檢查順序：先學分，再衝堂）
 TOO_FEW, TOO_MANY, CONFLICT = "學分不足", "學分超過", "衝堂"
@@ -143,3 +143,25 @@ def _score(stats: ScheduleStats, w: Weights) -> float:
 def _rank_key(plan: Plan) -> tuple:
     """R38：分數高 → 到校天數少 → 空堂少 → 學分多 → 課程代號字典序。"""
     return (-plan.score, plan.stats.days, plan.stats.gaps, -plan.credits, plan.course_ids)
+
+
+# ---------------------------------------------------------------- 輸出（A）
+
+
+def format_search_result(result: SearchResult, top: int = 3) -> str:
+    """R39 文字輸出：可行課表數、檢查組合數與前 top 名；沒有可行課表時列出原因（R40）。"""
+    if not result.plans:
+        return "\n".join(["搜尋失敗："] + [f"  {problem}" for problem in result.problems])
+    shown = result.plans[:top]
+    lines = [f"可行課表 {len(result.plans)} 個（檢查 {result.checked} 組），顯示前 {len(shown)} 名："]
+    for rank, plan in enumerate(shown, 1):
+        lines += _plan_lines(rank, plan)
+    return "\n".join(lines)
+
+
+def _plan_lines(rank: int, plan: Plan) -> list[str]:
+    """一個課表的兩行輸出：名次、分數、課程、學分；以及 R36 各項統計。"""
+    st = plan.stats
+    return [f"第 {rank} 名｜{plan.score:g} 分｜{'、'.join(plan.course_ids)}｜{plan.credits} 學分",
+            f"  到校 {st.days} 天｜空堂 {st.gaps} 節｜早八 {st.early} 天｜時段外 {st.outside} 節｜"
+            f"偏好課程 {st.favorite_ratio:.0%}"]
