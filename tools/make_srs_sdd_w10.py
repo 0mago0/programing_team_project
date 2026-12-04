@@ -203,7 +203,8 @@ FILES = [
     ["search/stats.py ＋ tests/test_f7_stats.py", "schedule_stats", "D", "已完成（TDD）"],
     ["tests/test_f7_search.py", "find_schedules 搜尋與排序", "E", "已完成（TDD）"],
     ["tests/test_f7_menu.py", "format_search_result 與選單選項 10", "A", "已完成（TDD）"],
-    ["tests/test_f7_edge_c.py、test_f7_edge_f.py", "無解與邊界情境（非 TDD）", "C、F", "待上傳"],
+    ["tests/test_f7_edge_c.py", "無解與邊界情境（非 TDD）", "C", "已完成"],
+    ["tests/test_f7_edge_f.py", "無解與邊界情境（非 TDD）", "F", "待上傳"],
     ["tests/test_f7_types.py", "資料結構預設值（4 項）", "A", "已完成"],
 ]
 
