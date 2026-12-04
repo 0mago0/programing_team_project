@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+from .search.stats import schedule_stats
 from .search.types import MAX_ELECTIVES, Plan, ScheduleStats, SearchRequest, SearchResult, Weights
 
-__all__ = ["MAX_ELECTIVES", "Plan", "ScheduleStats", "SearchRequest", "SearchResult", "Weights"]
+__all__ = ["MAX_ELECTIVES", "Plan", "ScheduleStats", "SearchRequest", "SearchResult", "Weights", "schedule_stats"]
