@@ -191,6 +191,19 @@ INTERFACE = [
     ["format_search_result(result, top=3) → str", "文字輸出；cli.py 新增 F7 選單選項（R39）", "A"],
 ]
 
+FILES = [
+    ["檔案", "內容", "負責", "狀態"],
+    ["campus_planner/search/types.py", "共用資料結構 Weights、SearchRequest、ScheduleStats、Plan、SearchResult", "A", "已完成"],
+    ["campus_planner/schedule_search.py", "F7 對外入口；find_schedules（E）、format_search_result（A）", "A、E", "骨架已完成"],
+    ["tests/f7_data.py", "2.3.2 範例資料（M1、E1～E5）與人工預期解，供各測試共用", "B", "待完成（其他測試需要）"],
+    ["search/credits.py ＋ tests/test_f7_credits.py", "credits_within", "B", "待 TDD"],
+    ["search/forbidden.py ＋ tests/test_f7_forbidden.py", "hits_forbidden", "F", "待 TDD"],
+    ["search/violations.py ＋ tests/test_f7_violations.py", "violations、score", "C", "待 TDD"],
+    ["search/stats.py ＋ tests/test_f7_stats.py", "schedule_stats", "D", "待 TDD"],
+    ["tests/test_f7_search.py", "find_schedules 搜尋與排序", "E", "待 TDD"],
+    ["tests/test_f7_types.py", "資料結構預設值（4 項）", "A", "已完成"],
+]
+
 TDD_PLAN = [
     ["成員", "TDD 案例", "對應規則", "第一個測試（先寫、應失敗）"],
     ["A", "F7 接入選單", "R39", "預先寫好的輸入執行選單，輸出前 3 名課表與分數"],
@@ -319,7 +332,8 @@ def section_design() -> list:
     return [
         P("3. 軟體設計 (Software Design)", "h1"),
         P("3.1 函式功能介面 (Functionality Interface)", "h2"),
-        P("F7 全部放在 campus_planner/schedule_search.py，測試放在 tests/test_f7_search.py。資料結構："),
+        P("F7 的各項檢查分成 campus_planner/search/ 底下的獨立模組，每位成員的 TDD 案例各寫一個檔案，"
+          "避免多人同時修改同一個檔案、上傳時互相覆蓋。資料結構放在 search/types.py，由 schedule_search.py 對外提供："),
         code_block('''@dataclass
 class Weights:                 # R37 預設權重
     days: float = 10; gaps: float = 5; early: float = 8; outside: float = 2; favorite: float = 20
@@ -342,6 +356,8 @@ class SearchResult:
     plans: list[Plan]; problems: list[str]; checked: int'''),
         Spacer(1, 6),
         table(INTERFACE, [42, 46, 12]), Spacer(1, 6),
+        P("檔案配置：", "label"),
+        table(FILES, [36, 40, 9, 15]), Spacer(1, 6),
         P("使用範例（預計）", "label"),
         code_block('''request = SearchRequest(required=["M1"], electives=["E1", "E2", "E3", "E4", "E5"],
                         min_credits=6, max_credits=8)
