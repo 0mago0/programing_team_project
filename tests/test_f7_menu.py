@@ -104,7 +104,8 @@ def test_menu_credit_range_contradiction_reported() -> None:
 
 
 def test_menu_non_number_credits_rejected() -> None:
-    text = run(make_catalog(), f7_inputs(low="六"))
+    # 輸入錯誤後回到主選單，所以只給到出錯的那一項就離開；多餘的輸入會被當成其他選項（例如 8 儲存資料）
+    text = run(make_catalog(), ["10", "M1", "E1 E2 E3 E4 E5", "六", "0"])
     assert "輸入有誤" in text
 
 
