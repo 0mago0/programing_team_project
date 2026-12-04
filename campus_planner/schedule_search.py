@@ -155,8 +155,13 @@ def format_search_result(result: SearchResult, top: int = 3) -> str:
     shown = result.plans[:top]
     lines = [f"可行課表 {len(result.plans)} 個（檢查 {result.checked} 組），顯示前 {len(shown)} 名："]
     for rank, plan in enumerate(shown, 1):
-        st = plan.stats
-        lines.append(f"第 {rank} 名｜{plan.score:g} 分｜{'、'.join(plan.course_ids)}｜{plan.credits} 學分")
-        lines.append(f"  到校 {st.days} 天｜空堂 {st.gaps} 節｜早八 {st.early} 天｜時段外 {st.outside} 節｜"
-                     f"偏好課程 {st.favorite_ratio:.0%}")
+        lines += _plan_lines(rank, plan)
     return "\n".join(lines)
+
+
+def _plan_lines(rank: int, plan: Plan) -> list[str]:
+    """一個課表的兩行輸出：名次、分數、課程、學分；以及 R36 各項統計。"""
+    st = plan.stats
+    return [f"第 {rank} 名｜{plan.score:g} 分｜{'、'.join(plan.course_ids)}｜{plan.credits} 學分",
+            f"  到校 {st.days} 天｜空堂 {st.gaps} 節｜早八 {st.early} 天｜時段外 {st.outside} 節｜"
+            f"偏好課程 {st.favorite_ratio:.0%}"]

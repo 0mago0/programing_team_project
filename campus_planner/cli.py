@@ -51,6 +51,20 @@ def _weights(text: str) -> Weights:
     return Weights(*values)
 
 
+def _ask_search_request(ask: Callable[[str], str]) -> SearchRequest:
+    """選項 10（F7）：依序詢問搜尋條件；學分空白時為 0～25，權重空白時用預設值。"""
+    return SearchRequest(
+        required=ask("必修課程代號（空白分隔）：").split(),
+        electives=ask("候選選修課程代號（空白分隔）：").split(),
+        min_credits=int(ask("最低學分：").strip() or 0),
+        max_credits=int(ask("最高學分：").strip() or 25),
+        forbidden=_slots(ask("不可上課時段（例如 1-1 1-2）：")),
+        favorites=ask("偏好課程代號（空白分隔）：").split(),
+        preferred_periods=ask("偏好節次（例如 5 6 7 8）：").split(),
+        weights=_weights(ask("權重：天數 空堂 早八 時段外 偏好課程（空白使用預設 10 5 8 2 20）：")),
+    )
+
+
 def run_menu(catalog: SchoolCatalog, ask: Callable[[str], str] = input,
              say: Callable[[str], None] = print) -> SchoolCatalog:
     """執行選單直到使用者選 0；回傳最後的 catalog（載入資料後會換成新的）。"""
@@ -101,17 +115,7 @@ def run_menu(catalog: SchoolCatalog, ask: Callable[[str], str] = input,
                 for room_id, reasons in result.unmet.items():
                     say(f"  {room_id} 不符合：{'；'.join(reasons)}")
             elif choice == "10":
-                req = SearchRequest(
-                    required=ask("必修課程代號（空白分隔）：").split(),
-                    electives=ask("候選選修課程代號（空白分隔）：").split(),
-                    min_credits=int(ask("最低學分：").strip() or 0),
-                    max_credits=int(ask("最高學分：").strip() or 25),
-                    forbidden=_slots(ask("不可上課時段（例如 1-1 1-2）：")),
-                    favorites=ask("偏好課程代號（空白分隔）：").split(),
-                    preferred_periods=ask("偏好節次（例如 5 6 7 8）：").split(),
-                    weights=_weights(ask("權重：天數 空堂 早八 時段外 偏好課程（空白使用預設 10 5 8 2 20）：")),
-                )
-                say(format_search_result(find_schedules(catalog, req)))
+                say(format_search_result(find_schedules(catalog, _ask_search_request(ask))))
             elif choice == "8":
                 path = ask("儲存位置（.json 檔或 CSV 資料夾）：").strip()
                 say("已儲存：" + "、".join(p.name for p in save_data(Path(path), catalog)))
