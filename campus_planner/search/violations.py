@@ -6,6 +6,8 @@ from ..enrollment import DAY_NAMES, Conflict, _group_overlaps
 from ..models import Course
 from .types import ScheduleStats, Weights
 
+BASE_SCORE = 100.0
+
 
 def _conflict_errors(courses: list[Course]) -> list[str]:
     """檢查課表內任兩門課的時段重疊，重用 F2 的 _group_overlaps。"""
@@ -55,14 +57,16 @@ def violations(
     )
 
 
-def score(stats: ScheduleStats, weights: Weights | None = None) -> float:
-    """R37 評分函式：依統計與權重計算課表分數。"""
-    w = weights if weights is not None else Weights()
+def _penalty(stats: ScheduleStats, weights: Weights) -> float:
     return (
-        100.0
-        - w.days * stats.days
-        - w.gaps * stats.gaps
-        - w.early * stats.early
-        - w.outside * stats.outside
-        + w.favorite * stats.favorite_ratio
+        weights.days * stats.days
+        + weights.gaps * stats.gaps
+        + weights.early * stats.early
+        + weights.outside * stats.outside
     )
+
+
+def score(stats: ScheduleStats, weights: Weights | None = None) -> float:
+    """R37 評分函式：分數 = 100 - 扣分項 + 偏好加分。"""
+    active_weights = weights if weights is not None else Weights()
+    return BASE_SCORE - _penalty(stats, active_weights) + active_weights.favorite * stats.favorite_ratio
