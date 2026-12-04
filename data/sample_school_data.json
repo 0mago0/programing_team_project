@@ -122,15 +122,15 @@
       "time_slots": [
         {
           "day": 4,
+          "period": "6"
+        },
+        {
+          "day": 4,
           "period": "7"
         },
         {
           "day": 4,
           "period": "8"
-        },
-        {
-          "day": 4,
-          "period": "9"
         }
       ]
     },
@@ -394,7 +394,7 @@
         },
         {
           "day": 3,
-          "period": "8"
+          "period": "a"
         }
       ]
     },
