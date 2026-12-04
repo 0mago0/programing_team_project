@@ -15,7 +15,7 @@ from .models import PERIOD_ORDER, Course
 from .search.types import MAX_ELECTIVES, Plan, ScheduleStats, SearchRequest, SearchResult, Weights
 
 __all__ = ["MAX_ELECTIVES", "Plan", "ScheduleStats", "SearchRequest", "SearchResult", "Weights",
-           "find_schedules"]
+           "find_schedules", "format_search_result"]
 
 # R40 被排除組合的原因（依檢查順序：先學分，再衝堂）
 TOO_FEW, TOO_MANY, CONFLICT = "學分不足", "學分超過", "衝堂"
@@ -143,3 +143,11 @@ def _score(stats: ScheduleStats, w: Weights) -> float:
 def _rank_key(plan: Plan) -> tuple:
     """R38：分數高 → 到校天數少 → 空堂少 → 學分多 → 課程代號字典序。"""
     return (-plan.score, plan.stats.days, plan.stats.gaps, -plan.credits, plan.course_ids)
+
+
+# ---------------------------------------------------------------- 輸出（A）
+
+
+def format_search_result(result: SearchResult, top: int = 3) -> str:
+    """R39 文字輸出：可行課表數、檢查組合數與前 top 名。TDD Red：尚未實作。"""
+    raise NotImplementedError
