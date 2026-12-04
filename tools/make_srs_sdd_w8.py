@@ -32,6 +32,8 @@ DATE = "2026/10/30"
 WEEK_SINCE = "2026-10-25"
 AUTHORS = {"0mago0": "A", "dolphin12088": "B", "zhiyun0916": "C", "nNn-3361": "D", "linsam960421-lgtm": "E",
            "newcollegestudent90025": "F"}
+# git 名稱設定錯誤時改以信箱對應（F 曾以 memberA 名稱提交）
+AUTHOR_EMAILS = {"new.collegestudent.90025@gmail.com": "F"}
 # F 於第 8 週加入，只列在第 8 週之後的文件
 MEMBERS_W8 = MEMBERS + [("F", "張瓈安", "115590025", "t115590025@ntut.org.tw")]
 
@@ -221,17 +223,17 @@ MEETING = [
 
 def week_commits() -> list[list[str]]:
     out = subprocess.run(
-        ["git", "-c", "core.quotepath=false", "log", f"--since={WEEK_SINCE}", "--format=%h|%ad|%an|%s", "--date=format:%Y/%m/%d"],
+        ["git", "-c", "core.quotepath=false", "log", f"--since={WEEK_SINCE}", "--format=%h|%ad|%an|%ae|%s", "--date=format:%Y/%m/%d"],
         cwd=ROOT, capture_output=True, encoding="utf-8",
     ).stdout.strip()
     rows = [["Commit", "日期", "負責成員", "內容"]]
     for line in out.splitlines():
-        sha, date, author, subject = line.split("|", 3)
+        sha, date, author, email, subject = line.split("|", 4)
         if subject.startswith("Add files via upload"):
             names = subprocess.run(["git", "-c", "core.quotepath=false", "show", "--name-only", "--format=", sha],
                                    cwd=ROOT, capture_output=True, encoding="utf-8").stdout.split()
             subject += "（" + "、".join(names) + "）"
-        rows.append([sha, date, AUTHORS.get(author, author), subject])
+        rows.append([sha, date, AUTHOR_EMAILS.get(email) or AUTHORS.get(author, author), subject])
     if len(rows) == 1:
         rows.append(["（尚無）", "", "", "本週程式尚未提交"])
     return rows
