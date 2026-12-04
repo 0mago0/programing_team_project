@@ -6,15 +6,9 @@ from ..enrollment import DAY_NAMES, Conflict, _group_overlaps
 from ..models import Course
 
 
-def violations(
-    catalog: SchoolCatalog,
-    courses: list[Course],
-    required: list[str],
-) -> list[str]:
-    """一次檢查衝堂、缺必修、額滿，回傳所有違反項目清單。"""
+def _conflict_errors(courses: list[Course]) -> list[str]:
+    """檢查課表內任兩門課的時段重疊，重用 F2 的 _group_overlaps。"""
     errors: list[str] = []
-
-    # 1. R33-1：任兩門課不可衝堂（重用 F2 _group_overlaps）
     for i, c1 in enumerate(courses):
         for c2 in courses[i + 1:]:
             overlaps = sorted(
@@ -24,14 +18,18 @@ def violations(
             for overlap in overlaps:
                 when = f"星期{DAY_NAMES[overlap.day - 1]}第 {'、'.join(overlap.periods)} 節"
                 errors.append(f"{c1.course_id} 與 {c2.course_id} {when}衝堂")
+    return errors
 
-    # 2. R33-2：必修全部排入
+
+def _missing_required_errors(courses: list[Course], required: list[str]) -> list[str]:
+    """檢查指定必修課是否全部排入。"""
     present_ids = {course.course_id for course in courses}
-    for req_id in dict.fromkeys(required):
-        if req_id not in present_ids:
-            errors.append(f"缺少必修 {req_id}")
+    return [f"缺少必修 {req_id}" for req_id in dict.fromkeys(required) if req_id not in present_ids]
 
-    # 3. R33-4：不含剩餘名額 <= 0 的課程（重用 F1 remaining_seats）
+
+def _full_course_errors(catalog: SchoolCatalog, courses: list[Course]) -> list[str]:
+    """檢查課表內是否包含剩餘名額為 0（或以下）的課程，重用 F1 remaining_seats。"""
+    errors: list[str] = []
     for course in courses:
         seats = (
             remaining_seats(catalog, course.course_id)
@@ -40,5 +38,17 @@ def violations(
         )
         if seats <= 0:
             errors.append(f"{course.course_id} 已額滿")
-
     return errors
+
+
+def violations(
+    catalog: SchoolCatalog,
+    courses: list[Course],
+    required: list[str],
+) -> list[str]:
+    """一次檢查衝堂、缺必修、額滿，回傳所有違反項目清單。"""
+    return (
+        _conflict_errors(courses)
+        + _missing_required_errors(courses, required)
+        + _full_course_errors(catalog, courses)
+    )
