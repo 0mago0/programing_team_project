@@ -3,11 +3,14 @@
 用法：python tools/make_srs_sdd_w10.py
 輸出：docs/03_週報/第10週_系統需求設計規格書.pdf
 
-目前完成階段 1（架構檢視與 F7 規格）：R32～R43 已經團隊確認；TDD 紀錄、Code Review、
-Iteration Review 與會議紀錄在本週工作完成後補上。版面與共用函式沿用 make_srs_sdd.py 與 make_srs_sdd_w8.py。
+R32～R43 已經團隊確認；TDD 紀錄、Iteration Review 與會議紀錄依目前進度填寫。
+B 的 credits.py 尚未提交時（git 未追蹤），自動化測試以 PYTEST_ADDOPTS 排除 test_f7_credits.py，並在文中註明。
+版面與共用函式沿用 make_srs_sdd.py 與 make_srs_sdd_w8.py。
 """
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,8 +30,16 @@ from reportlab.platypus.tableofcontents import TableOfContents  # noqa: E402
 ROOT = base.ROOT
 OUTPUT = ROOT / "docs" / "03_週報" / "第10週_系統需求設計規格書.pdf"
 PHOTO = ROOT / "docs" / "05_會議" / "第10週_團隊討論照片.jpg"
-DATE = "2026/12/04"
+DATE = "2026/12/06"
 w8.WEEK_SINCE = "2026-11-21"
+
+# B 的 Green 尚未提交時，學分上下限的測試仍在 Red（找不到模組，整個 pytest 會中斷），先排除並註明
+CREDITS_PENDING = not subprocess.run(["git", "ls-files", "campus_planner/search/credits.py"], cwd=ROOT,
+                                     capture_output=True, encoding="utf-8").stdout.strip()
+PYTEST_NOTE = ""
+if CREDITS_PENDING:
+    os.environ["PYTEST_ADDOPTS"] = "--ignore=tests/test_f7_credits.py"
+    PYTEST_NOTE = "（B 的 test_f7_credits.py 仍在 Red、尚未有實作，以下結果暫不包含該檔的 3 項測試）"
 
 
 # ---------- 圖 ----------
@@ -196,7 +207,7 @@ FILES = [
     ["campus_planner/search/types.py", "共用資料結構 Weights、SearchRequest、ScheduleStats、Plan、SearchResult", "A", "已完成"],
     ["campus_planner/schedule_search.py", "F7 對外入口；find_schedules（E）、format_search_result（A）", "A、E", "已完成"],
     ["tests/f7_data.py", "2.3.2 範例資料（M1、E1～E5）與人工預期解，供各測試共用", "B", "已完成"],
-    ["search/credits.py ＋ tests/test_f7_credits.py", "credits_within", "B", "待 TDD"],
+    ["search/credits.py ＋ tests/test_f7_credits.py", "credits_within", "B", "Red 已提交，待 Green"],
     ["search/forbidden.py ＋ tests/test_f7_forbidden.py", "hits_forbidden", "F", "已完成（TDD）"],
     ["search/violations.py ＋ tests/test_f7_violations.py", "violations", "C", "已完成（TDD）"],
     ["search/violations.py ＋ tests/test_f7_score.py", "score", "C", "已完成（TDD）"],
@@ -204,7 +215,7 @@ FILES = [
     ["tests/test_f7_search.py", "find_schedules 搜尋與排序", "E", "已完成（TDD）"],
     ["tests/test_f7_menu.py", "format_search_result 與選單選項 10", "A", "已完成（TDD）"],
     ["tests/test_f7_edge_c.py", "無解與邊界情境（非 TDD）", "C", "已完成"],
-    ["tests/test_f7_edge_f.py", "無解與邊界情境（非 TDD）", "F", "待上傳"],
+    ["tests/test_f7_edge_f.py", "無解與邊界情境（非 TDD）", "F", "已完成"],
     ["tests/test_f7_types.py", "資料結構預設值（4 項）", "A", "已完成"],
 ]
 
@@ -216,6 +227,30 @@ TDD_PLAN = [
     ["D", "課表統計", "R36", "M1＋E3：到校天數 1、空堂 1、早八 0"],
     ["E", "可行課表搜尋", "R34、R35、R38", "2.3.2 範例共 6 個可行課表，第一名為 M1、E2"],
     ["F", "禁止時段", "R33-5", "禁止星期二第 1 節時，M1＋E1 回傳 [星期二第 1 節]"],
+]
+
+TDD_RECORDS = [
+    ["成員", "TDD 案例（規則）", "Red（只含測試）", "Green（實作）", "Refactor", "狀態"],
+    ["A", "F7 接入選單（R39）", "c4fb193：test_f7_menu 16 項", "f004269", "5c73c23：抽出 _ask_search_request、_plan_lines", "完成，附 Red／Green／回歸截圖"],
+    ["B", "學分上下限（R33-3）", "4644a46：test_f7_credits 3 項", "尚未提交", "—", "Red"],
+    ["C", "限制檢查（R33-1、2、4）", "df37b5b：test_f7_violations", "10c39d9", "ce84bd8：拆成各項檢查函式", "完成"],
+    ["C", "評分函式（R37）", "b2658b5：test_f7_score", "a195eb9", "62ca990：抽出扣分計算", "完成"],
+    ["D", "課表統計（R36）", "0e03fc8：test_f7_stats", "d02b18e", "0951548", "完成"],
+    ["E", "可行課表搜尋（R34、R35、R38）", "2a79bd9：test_f7_search 17 項", "c807ea8", "16d7697：拆分內部函式", "完成"],
+    ["F", "禁止時段（R33-5）", "0f7fbcd：test_f7_forbidden 8 項（含空函式）", "df55332", "eea2b4b", "完成；commit 名稱誤設為 memberA"],
+]
+
+MEETING = [
+    ["日期／地點", "2026/12/01（二）18:00｜科研大樓一樓"],
+    ["出席", "A、B、C、D、E、F（全員出席）"],
+    ["討論事項", "1. 第 10 週 F7 最佳課表搜尋的範圍與期中架構檢視。\n2. 導入 TDD：Red、Green、Refactor 分別 commit 並保留執行結果。\n"
+                "3. 每人的 TDD 案例與 Code Review 對象。\n4. 新成員 F 的工作銜接。"],
+    ["工作分配", "A：F7 介面與骨架、規格書 V4.0、F7 接入選單、回歸測試。\nB：F7 測試資料、學分上下限。\n"
+                "C：限制檢查、評分函式、無解與邊界測試。\nD：課表統計。\nE：可行課表搜尋與排序、範例資料補重疊課程（D8）。\n"
+                "F：禁止時段、無解與邊界測試。"],
+    ["決議", "1. F7 各項檢查分成 campus_planner/search/ 底下的獨立模組，每人一個檔案，避免上傳時互相覆蓋。\n"
+            "2. Code Review 對象：A→F、B→C、C→D、D→E、E→A、F→B。"],
+    ["下週目標", "第 11 週 F8 搜尋演算法比較；完成本週剩餘的 TDD 與 Code Review。"],
 ]
 
 CHANGES = [
@@ -235,7 +270,7 @@ FEATURES = [
     ["F4 校園活動與教室配置", "測試通過", ""],
     ["F5 多條件課程篩選", "測試通過", "F7 用於事先篩選與無解原因"],
     ["F6 資料儲存與系統測試", "測試通過", "全部自動化測試 169 項（F7 開始前的回歸基準）"],
-    ["F7 最佳課表搜尋", "開發中", "規格 R32～R43 已確認；TDD 實作中"],
+    ["F7 最佳課表搜尋", "開發中", "搜尋、評分與選單選項 10 可執行；6 組 TDD 完成 5 組，B 的學分上下限待 Green"],
     ["F8 搜尋演算法比較", "未開始", "第 11 週"],
     ["F9 校園移動路徑規劃", "未開始", "第 12 週（F）"],
     ["F10 動態事件與重新規劃", "未開始", "第 14 週（F）"],
@@ -245,7 +280,7 @@ FEATURES = [
 DEFECTS = [
     ["編號", "問題", "狀態", "處理方式／負責"],
     ["D5", "新增課程不檢查教室是否存在、不比較人數與教室容量", "部分處理", "活動已在 F4 檢查；課程仍待決定；C、D"],
-    ["D8", "範例資料任兩門課時段都不重疊，無法直接示範衝堂", "未處理", "E；F7 測試先改用小資料"],
+    ["D8", "範例資料任兩門課時段都不重疊，無法直接示範衝堂", "已處理", "E（8d986de）：CS106、GE102 調整時段，加入兩組重疊課程"],
     ["D9", "星期 1.0 通過 F1 驗證", "部分處理", "F3 已擋下；F1 驗證待 B"],
     ["D12", "課表文字表格標題與內容不對齊；已選課程不存在時無聲略過", "未處理", "C 的 Code Review，待 D 回應"],
 ]
@@ -376,10 +411,36 @@ print(result.plans[0].score)             # 80'''),
         table(TDD_PLAN, [8, 16, 16, 60]), Spacer(1, 6),
         P("F7 測試另需涵蓋的情境（C、F 協助）：必修本身衝堂、必修額滿、學分範圍不可能達成、所有選修都在禁止時段、"
           "沒有選修、選修 16 門的上限、權重為負數、同分排序。", "item"),
-        P(f"回歸基準：F7 開始前的自動化測試執行結果為 {esc(summary)}。", "item"),
+        P(f"目前的自動化測試統計：{esc(summary)}。F7 開始前的回歸基準為 169 項{esc(PYTEST_NOTE)}。", "item"),
         table(rows, [40, 15, 15, 15, 15]), Spacer(1, 6),
         P("3.3 專案審查 (Iteration Review 4)", "h2"),
-        P("（本週工作完成後填寫：完成什麼、未完成什麼、遇到什麼問題、下一 Iteration 如何改善。）"),
+        P("本次 Iteration 完成了哪些功能？（Completed Work）", "label"),
+        *items([
+            "1. 檢視期中架構，訂定 F7 規格 R32～R43、評分公式與人工預期解，經團隊確認。",
+            "2. F7 各項檢查（限制、禁止時段、課表統計、評分）與可行課表搜尋、排序，均以 TDD 開發。",
+            "3. 系統 v1.1：互動式選單新增選項 10「最佳課表搜尋」，可調整偏好權重。",
+            "4. 無解與邊界測試：必修衝堂、必修額滿、學分上下限相同、同分排序、全部選修在禁止時段、選修 16 門上限。",
+            "5. 範例資料加入重疊課程（D8 已處理）。",
+        ]),
+        P("哪些工作尚未完成？（Incomplete Work）", "label"),
+        *items([
+            "1. B 的學分上下限 TDD 只完成 Red，Green 與 Refactor 尚未提交。",
+            "2. 本週 Code Review 尚未完成。",
+        ]),
+        P("本次 Iteration 遇到哪些問題？（Problems）", "label"),
+        *items([
+            "1. 多人用網頁上傳同一個檔案會互相覆蓋，因此把 F7 拆成每人一個模組。",
+            "2. 部分成員的 Red、Green、Refactor commit 只相隔幾秒，難以證明確實先寫測試；改以附上 Red 失敗畫面補充證據。",
+            "3. 只含測試、尚未有實作的 commit 會讓整個 pytest 在收集階段中斷；建議 Red 階段先放只丟出 NotImplementedError 的空函式。",
+            "4. 選單測試輸入錯誤後，多餘的輸入被當成「8 儲存資料」，在專案根目錄寫出 CSV；已修正測試（d40d465）。",
+            "5. E 的 find_schedules 自行計算統計與分數，與 D 的 schedule_stats、C 的 score 重複。",
+        ]),
+        P("下一次 Iteration 如何改善？（Improvements）", "label"),
+        *items([
+            "1. Red、Green、Refactor 依實際進度分次提交，並保留每一步的執行畫面。",
+            "2. find_schedules 改為呼叫 schedule_stats 與 score，移除重複的計算。",
+            "3. 統一 git 使用者名稱，讓 commit 紀錄能對應到正確成員。",
+        ]),
         PageBreak(),
     ]
 
@@ -427,7 +488,7 @@ def section_end() -> list:
             "[2] 系統需求設計規格書 V1.0～V3.0（docs/03_週報/）。",
             "[3] 六人分工表（docs/02_分工與規劃/六人分工表.md）。",
             "[4] Python 3.11 官方文件：itertools、dataclasses。https://docs.python.org/3.11/"]
-    photo = ([w8._photo(PHOTO), P("第 10 週團隊討論", "caption")]
+    photo = ([w8._photo(PHOTO), P("第 10 週團隊討論（2026/12/01，科研大樓一樓）", "caption")]
              if PHOTO.exists() else [P("（第 10 週團隊討論照片待補）", "caption")])
     return [
         P("Glossary", "h1"), table(glossary, [24, 76]), PageBreak(),
@@ -435,13 +496,16 @@ def section_end() -> list:
         P("Appendix", "h1"),
         P("A. 功能完成表", "label"), table(FEATURES, [26, 14, 60]), Spacer(1, 8),
         P("B. 問題與缺陷紀錄", "label"), table(DEFECTS, [13, 47, 11, 29]), Spacer(1, 8),
-        P("C. TDD 紀錄", "label"), P("（各成員完成 TDD 後彙整：需求、Red commit 與失敗結果、Green commit、重構內容、回歸測試結果。）"),
-        P("D. Code Review 紀錄", "label"), P("（本週檢視完成後填寫。）"),
-        P("E. 自動化測試結果（回歸基準）", "label"),
+        P("C. TDD 紀錄", "label"), table(TDD_RECORDS, [7, 18, 23, 11, 23, 18]), Spacer(1, 4),
+        P("各成員的 Red 失敗與 Green 通過畫面收錄於個人報告。", "item"), Spacer(1, 8),
+        P("D. Code Review 紀錄", "label"),
+        P("本週檢視對象為 A→F、B→C、C→D、D→E、E→A、F→B，截至本版尚未完成，完成後補入。"), Spacer(1, 8),
+        P("E. 自動化測試結果（回歸測試）", "label"),
+        *([P(esc(PYTEST_NOTE), "item")] if PYTEST_NOTE else []),
         terminal_block("$ python -m pytest -q\n" + run(["-m", "pytest", "-q", "-p", "no:cacheprovider"])),
         Spacer(1, 8),
         P("F. 團隊會議紀錄與討論照片", "label"),
-        P("（第 10 週會議後填寫：日期地點、出席、討論事項、工作分配、決議、下週目標。）"),
+        table(MEETING, [18, 82], header=False), Spacer(1, 8),
         KeepTogether(photo),
     ]
 

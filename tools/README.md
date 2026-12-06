@@ -15,5 +15,6 @@
 PDF 工具需另外安裝 reportlab，使用 Windows 中文字型。舊報告 PDF 已刪除，需產生時請依最新 Markdown 重新生成並檢查版面。
 舊產檔與補紀錄腳本已刪除，避免覆蓋已填入的姓名與副組長資訊。
 - `python tools/package_group_submission.py <影片檔.mp4>`：依新版團體作業格式（組別_學號_姓名/Personal、Group）產生第 8 週繳交 ZIP 到 deliverables/。
+- `python tools/package_submission_w10.py`：產生第 10 週繳交 ZIP（程式碼由 git HEAD 取出，本機未提交的檔案不會打包）。
 - `python tools/make_srs_sdd_w10.py`：產生第 10 週規格書 V4.0（F7 規格 R32～R43 已確認；TDD 紀錄與會議紀錄完成後補上）。
 - `python tools/tdd_screenshot.py <輸出.png> <標題> -- <指令…>`：實際執行指令（例如 pytest），把輸出畫成終端機畫面 PNG，標註執行時間與當下 commit，用於 TDD 紀錄。
