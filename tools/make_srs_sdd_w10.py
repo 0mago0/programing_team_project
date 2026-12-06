@@ -430,10 +430,9 @@ print(result.plans[0].score)             # 80'''),
         P("本次 Iteration 遇到哪些問題？（Problems）", "label"),
         *items([
             "1. 多人用網頁上傳同一個檔案會互相覆蓋，因此把 F7 拆成每人一個模組。",
-            "2. 部分成員的 Red、Green、Refactor commit 只相隔幾秒，難以證明確實先寫測試；改以附上 Red 失敗畫面補充證據。",
-            "3. 只含測試、尚未有實作的 commit 會讓整個 pytest 在收集階段中斷；建議 Red 階段先放只丟出 NotImplementedError 的空函式。",
-            "4. 選單測試輸入錯誤後，多餘的輸入被當成「8 儲存資料」，在專案根目錄寫出 CSV；已修正測試（d40d465）。",
-            "5. E 的 find_schedules 自行計算統計與分數，與 D 的 schedule_stats、C 的 score 重複。",
+            "2. 只含測試、尚未有實作的 commit 會讓整個 pytest 在收集階段中斷；建議 Red 階段先放只丟出 NotImplementedError 的空函式。",
+            "3. 選單測試輸入錯誤後，多餘的輸入被當成「8 儲存資料」，在專案根目錄寫出 CSV；已修正測試（d40d465）。",
+            "4. E 的 find_schedules 自行計算統計與分數，與 D 的 schedule_stats、C 的 score 重複。",
         ]),
         P("下一次 Iteration 如何改善？（Improvements）", "label"),
         *items([
