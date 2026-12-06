@@ -438,7 +438,6 @@ print(result.plans[0].score)             # 80'''),
         *items([
             "1. Red、Green、Refactor 依實際進度分次提交，並保留每一步的執行畫面。",
             "2. find_schedules 改為呼叫 schedule_stats 與 score，移除重複的計算。",
-            "3. 統一 git 使用者名稱，讓 commit 紀錄能對應到正確成員。",
         ]),
         PageBreak(),
     ]
