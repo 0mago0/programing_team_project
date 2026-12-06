@@ -237,7 +237,7 @@ TDD_RECORDS = [
     ["C", "評分函式（R37）", "b2658b5：test_f7_score", "a195eb9", "62ca990：抽出扣分計算", "完成"],
     ["D", "課表統計（R36）", "0e03fc8：test_f7_stats", "d02b18e", "0951548", "完成"],
     ["E", "可行課表搜尋（R34、R35、R38）", "2a79bd9：test_f7_search 17 項", "c807ea8", "16d7697：拆分內部函式", "完成"],
-    ["F", "禁止時段（R33-5）", "0f7fbcd：test_f7_forbidden 8 項（含空函式）", "df55332", "eea2b4b", "完成；commit 名稱誤設為 memberA"],
+    ["F", "禁止時段（R33-5）", "0f7fbcd：test_f7_forbidden 8 項（含空函式）", "df55332", "eea2b4b", "完成"],
 ]
 
 MEETING = [
