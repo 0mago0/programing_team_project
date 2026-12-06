@@ -11,6 +11,8 @@
 - `<!-- footer: 文字 -->`：頁尾，自動加上「第 N 頁」
 - `<!-- info -->`：下一個表格是基本資料表（不套表頭底色）
 - `<!-- widths: 20,80 -->`：下一個表格的欄寬比例
+- `<!-- pagebreak -->`：換頁
+- `![說明](圖檔)`：圖片（路徑相對於 Markdown 檔），縮放到版面寬度內，說明置於圖下
 需要 reportlab 與 Windows 的微軟正黑體（msjh.ttc）。
 """
 from __future__ import annotations
@@ -26,7 +28,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import CondPageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import CondPageBreak, Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 FONT_FILE = Path(r"C:\Windows\Fonts\msjh.ttc")
 FONT = "MSJH"
@@ -46,7 +48,17 @@ STYLES = {
     "h2": ParagraphStyle("h2", fontName=FONT, fontSize=11.5, leading=16, textColor=BLUE, spaceBefore=6, spaceAfter=4, wordWrap="CJK"),
     "body": ParagraphStyle("body", fontName=FONT, fontSize=10, leading=16, textColor=TEXT, spaceAfter=6, wordWrap="CJK"),
     "cell": ParagraphStyle("cell", fontName=FONT, fontSize=9, leading=14, textColor=TEXT, wordWrap="CJK"),
+    "caption": ParagraphStyle("caption", fontName=FONT, fontSize=9, leading=13, alignment=1, textColor=GREY, spaceAfter=10, wordWrap="CJK"),
 }
+MAX_IMAGE_HEIGHT = 150 * mm
+
+
+def build_image(path: Path, caption: str, frame_width: float) -> KeepTogether:
+    """圖片等比例縮放到版面寬度與 MAX_IMAGE_HEIGHT 之內，圖與說明不拆頁。"""
+    from reportlab.lib.utils import ImageReader
+    w, h = ImageReader(str(path)).getSize()
+    scale = min(frame_width / w, MAX_IMAGE_HEIGHT / h)
+    return KeepTogether([Image(str(path), w * scale, h * scale), Spacer(1, 4), Paragraph(inline(caption), STYLES["caption"])])
 
 
 def inline(text: str) -> str:
@@ -83,7 +95,7 @@ def build_table(rows: list[list[str]], widths: list[float] | None, info: bool, f
     return table
 
 
-def markdown_to_story(text: str, frame_width: float) -> tuple[list, str]:
+def markdown_to_story(text: str, frame_width: float, base: Path = Path(".")) -> tuple[list, str]:
     story: list = []
     footer = ""
     widths: list[float] | None = None
@@ -112,6 +124,8 @@ def markdown_to_story(text: str, frame_width: float) -> tuple[list, str]:
                 footer = value
             elif key == "info":
                 info = True
+            elif key == "pagebreak":
+                story.append(PageBreak())
             elif key == "widths":
                 widths = [float(v) for v in value.split(",")]
             i += 1
@@ -143,6 +157,12 @@ def markdown_to_story(text: str, frame_width: float) -> tuple[list, str]:
             after_title = level == 1
             i += 1
             continue
+        image = re.fullmatch(r"!\[(.*?)\]\((.+?)\)", stripped)
+        if image:
+            flush()
+            story.append(build_image(base / image.group(2), image.group(1), frame_width))
+            i += 1
+            continue
         if stripped.startswith("- "):
             flush()
             story.append(Paragraph("• " + inline(stripped[2:]), STYLES["body"]))
@@ -169,7 +189,7 @@ def main() -> None:
         str(target), pagesize=A4,
         leftMargin=MARGIN, rightMargin=MARGIN, topMargin=18 * mm, bottomMargin=20 * mm,
     )
-    story, footer = markdown_to_story(source.read_text(encoding="utf-8"), doc.width)
+    story, footer = markdown_to_story(source.read_text(encoding="utf-8"), doc.width, source.parent)
     title = next((m.group(1) for m in re.finditer(r"^#\s+(.*)$", source.read_text(encoding="utf-8"), re.M)), source.stem)
     doc.title = title
 
