@@ -10,3 +10,6 @@ a_test_*/
 .test_runs/
 .downloads/
 .vscode/
+
+# 個人繳交檔（第 10 週起只留在本機，不上傳）
+docs/04_個人紀錄/成員A/第1[0-9]週_*
