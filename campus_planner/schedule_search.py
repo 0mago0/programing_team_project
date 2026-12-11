@@ -8,14 +8,17 @@ from __future__ import annotations
 
 from collections import Counter
 from itertools import combinations
+from typing import NamedTuple
 
 from .course_filter import FilterCriteria, filter_courses
 from .data_manager import SchoolCatalog
-from .models import PERIOD_ORDER, Course
+from .models import Course
+from .search.stats import schedule_stats
 from .search.types import MAX_ELECTIVES, Plan, ScheduleStats, SearchRequest, SearchResult, Weights
+from .search.violations import score
 
 __all__ = ["MAX_ELECTIVES", "Plan", "ScheduleStats", "SearchRequest", "SearchResult", "Weights",
-           "find_schedules", "format_search_result"]
+           "Prepared", "prepare_search", "find_schedules", "format_search_result"]
 
 # R40 被排除組合的原因（依檢查順序：先學分，再衝堂）
 TOO_FEW, TOO_MANY, CONFLICT = "學分不足", "學分超過", "衝堂"
@@ -29,20 +32,11 @@ def find_schedules(catalog: SchoolCatalog, request: SearchRequest) -> SearchResu
     3. 必修全部排入，搜尋剩餘選修的所有子集合（R34），每個子集合只產生一次（R35）。
     4. 依 R38 排序；沒有可行課表時列出排除原因統計（R40）。
     """
-    result = SearchResult(problems=_input_problems(catalog, request))
+    prepared = prepare_search(catalog, request)
+    result = SearchResult(problems=list(prepared.problems))
     if result.problems:
         return result
-
-    filtered = filter_courses(catalog, FilterCriteria(
-        wanted=_unique(request.electives), required=request.required,
-        min_credits=request.min_credits, max_credits=request.max_credits, unavailable=request.forbidden))
-    if filtered.problems:
-        result.problems = list(filtered.problems)
-        return result
-
-    required = [catalog.courses[cid] for cid in _unique(request.required)]
-    # F5 的 wanted 為空清單時代表全部課程，所以沒有候選選修時不取 F5 的候選結果
-    electives = [c.course for c in filtered.candidates] if request.electives else []
+    required, electives = prepared.required, prepared.electives
 
     excluded: Counter[str] = Counter()
     for subset in _all_subsets(electives):
@@ -59,6 +53,37 @@ def find_schedules(catalog: SchoolCatalog, request: SearchRequest) -> SearchResu
         result.problems.append(f"找不到可行課表：檢查 {result.checked} 組，{CONFLICT} {excluded[CONFLICT]} 組、"
                                f"{TOO_FEW} {excluded[TOO_FEW]} 組、{TOO_MANY} {excluded[TOO_MANY]} 組")
     return result
+
+
+# ---------------------------------------------------------------- 搜尋前處理（F7、F8 窮舉、F8 回溯共用，R44）
+
+
+class Prepared(NamedTuple):
+    """搜尋前處理的結果。problems 非空時不可搜尋，required 與 electives 為空清單。"""
+
+    required: list[Course]       # 必修課程（去除重複、保留輸入順序）
+    electives: list[Course]      # F5 篩選後的候選選修，順序即決策樹上逐門決定的順序
+    problems: list[str]          # R32 輸入錯誤或 F5 列出的問題
+
+
+def prepare_search(catalog: SchoolCatalog, request: SearchRequest) -> Prepared:
+    """R44 共同前處理：R32 輸入檢查，再用 F5 filter_courses 事先排除額滿、禁止時段、與必修衝堂的選修。
+
+    F7 find_schedules、F8 exhaustive_search 與 backtrack_search 都先呼叫這個函式，
+    確保三者搜尋的候選選修與順序完全相同。不修改 catalog。
+    """
+    problems = _input_problems(catalog, request)
+    if problems:
+        return Prepared([], [], problems)
+    filtered = filter_courses(catalog, FilterCriteria(
+        wanted=_unique(request.electives), required=request.required,
+        min_credits=request.min_credits, max_credits=request.max_credits, unavailable=request.forbidden))
+    if filtered.problems:
+        return Prepared([], [], list(filtered.problems))
+    required = [catalog.courses[cid] for cid in _unique(request.required)]
+    # F5 的 wanted 為空清單時代表全部課程，所以沒有候選選修時不取 F5 的候選結果
+    electives = [c.course for c in filtered.candidates] if request.electives else []
+    return Prepared(required, electives, [])
 
 
 # ---------------------------------------------------------------- 輸入與搜尋
@@ -109,35 +134,10 @@ def _exclusion_reason(courses: list[Course], request: SearchRequest) -> str | No
 
 
 def _make_plan(courses: list[Course], request: SearchRequest) -> Plan:
-    stats = _stats(courses, request.preferred_periods, request.favorites)
+    """R36 統計用 D 的 schedule_stats，R37 分數用 C 的 score。"""
+    stats = schedule_stats(courses, request.preferred_periods, request.favorites)
     ids = tuple(sorted(c.course_id for c in courses))                # R35：與加入順序無關
-    return Plan(ids, sum(c.credits for c in courses), stats, _score(stats, request.weights))
-
-
-def _stats(courses: list[Course], preferred_periods: list[str], favorites: list[str]) -> ScheduleStats:
-    """R36 偏好統計；空堂定義與 F3 相同，節次順序以 PERIOD_ORDER 為準。"""
-    by_day: dict[int, list[int]] = {}
-    for slot in (s for c in courses for s in c.time_slots):
-        by_day.setdefault(slot.day, []).append(PERIOD_ORDER.index(slot.period))
-    outside = 0
-    if preferred_periods:
-        outside = sum(1 for c in courses for s in c.time_slots if s.period not in preferred_periods)
-    ratio = 0.0
-    if favorites:
-        ratio = sum(1 for c in courses if c.course_id in favorites) / len(favorites)
-    return ScheduleStats(
-        days=len(by_day),
-        gaps=sum(max(p) - min(p) + 1 - len(p) for p in by_day.values()),
-        early=sum(1 for p in by_day.values() if PERIOD_ORDER.index("1") in p),
-        outside=outside,
-        favorite_ratio=ratio,
-    )
-
-
-def _score(stats: ScheduleStats, w: Weights) -> float:
-    """R37 評分公式。"""
-    return (100 - w.days * stats.days - w.gaps * stats.gaps - w.early * stats.early
-            - w.outside * stats.outside + w.favorite * stats.favorite_ratio)
+    return Plan(ids, sum(c.credits for c in courses), stats, score(stats, request.weights))
 
 
 def _rank_key(plan: Plan) -> tuple:
