@@ -1,4 +1,4 @@
-"""F7 共用的資料結構（規格書 V4.0 第 2.2.1、3.1 節）。只有資料，不含判斷邏輯。"""
+"""F7、F8 共用的資料結構（規格書 V4.0 第 2.2.1、3.1 節；V5.0 第 2.2.1、3.1 節）。只有資料，不含判斷邏輯。"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from ..models import TimeSlot
 
 MAX_ELECTIVES = 16          # R42：候選選修最多 16 門
+DEFAULT_TIME_LIMIT = 10.0   # R50：F8 每次搜尋的時間上限（秒）
+EXHAUSTIVE, BACKTRACK = "窮舉", "回溯"   # R45、R46：SearchRun.algorithm 的值
 
 
 @dataclass
@@ -66,3 +68,22 @@ class SearchResult:
     @property
     def feasible(self) -> bool:
         return bool(self.plans)
+
+
+@dataclass
+class SearchRun:
+    """F8 一次搜尋的紀錄（R47～R50）。窮舉與回溯都回傳這個結構，方便比對與製表。"""
+
+    algorithm: str                                                     # EXHAUSTIVE 或 BACKTRACK
+    size: int = 0                                                      # 候選選修門數（F5 篩選前）
+    solutions: set[tuple[str, ...]] = field(default_factory=set)       # 可行解集合，課表表示同 R35
+    nodes: int = 0              # 決策樹上走訪的狀態數，含起點（R45、R46）
+    checked: int = 0            # 走到底、完整檢查的組合數
+    seconds: float = 0.0        # 搜尋本身的執行時間（R49）
+    finished: bool = True       # False：超過時間上限而停止，solutions 只是停止前找到的部分（R50）
+    problems: list[str] = field(default_factory=list)                  # R32 輸入錯誤或 F5 的問題
+
+    @property
+    def count(self) -> int:
+        """可行解數量。"""
+        return len(self.solutions)
