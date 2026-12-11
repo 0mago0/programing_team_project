@@ -208,7 +208,7 @@ EXAMPLE_RESULT = [
 INTERFACE = [
     ["函式", "說明", "負責（TDD）"],
     ["can_extend(chosen, course, max_credits) → bool", "course 能不能加入目前的部分課表：不與 chosen 衝堂、加入後不超過上限（R46 (1)(2)）；search/pruning.py", "C"],
-    ["exhaustive_search(catalog, request, time_limit=10) → SearchRun", "窮舉搜尋（R44、R45、R50）；search/exhaustive.py", "E"],
+    ["exhaustive_search(catalog, request, time_limit=10) → SearchRun", "窮舉搜尋（R44、R45、R50）；search/exhaustive.py", "F"],
     ["backtrack_search(catalog, request, time_limit=10) → SearchRun", "回溯搜尋，使用 can_extend（R44、R46、R50）；search/backtrack.py", "E"],
     ["compare_solutions(a, b) → tuple[set, set]", "回傳（只在 a 的課表, 只在 b 的課表），兩個都空代表一致（R48）；search/compare.py", "B"],
     ["format_comparison(runs) → str", "比較表文字輸出，超時標「超時」（R52）；search/report.py", "D"],
@@ -221,7 +221,7 @@ FILES = [
     ["tests/test_f8_types.py", "SearchRun 預設值（4 項）", "A", "已完成"],
     ["tests/f8_data.py", "8、12、16 門實驗資料（R51）", "B", "未開始"],
     ["search/pruning.py ＋ tests/test_f8_pruning.py", "can_extend", "C", "未開始"],
-    ["search/exhaustive.py ＋ tests/test_f8_exhaustive.py", "exhaustive_search", "E", "未開始"],
+    ["search/exhaustive.py ＋ tests/test_f8_exhaustive.py", "exhaustive_search", "F", "未開始"],
     ["search/backtrack.py ＋ tests/test_f8_backtrack.py", "backtrack_search", "E", "未開始"],
     ["search/compare.py ＋ tests/test_f8_compare.py", "compare_solutions", "B", "未開始"],
     ["search/report.py ＋ tests/test_f8_report.py", "format_comparison", "D", "未開始"],
@@ -235,9 +235,8 @@ TDD_PLAN = [
     ["B", "解集合比對", "R48", "a 比 b 多一個 (E2, M1)：回傳 ({(E2, M1)}, 空集合)；內容相同、加入順序不同：兩個都空"],
     ["C", "剪枝判斷", "R46 (1)(2)", "已選 M1、E1，加 E4 → False（衝堂）；已選 M1、E1（6 學分），上限 8 加 E2 → False（超過）"],
     ["D", "比較表輸出", "R52", "一筆窮舉 31 節點、6 解，一筆回溯 19 節點、6 解：輸出兩列且最後標「一致」；未完成的一列標「超時」"],
-    ["E", "窮舉搜尋", "R45", "2.3.2 範例：nodes 31、checked 16、6 個可行解與 EXPECTED_PLANS 相同"],
-    ["E", "回溯搜尋", "R46", "2.3.2 範例：nodes 19、6 個可行解，且與窮舉的解集合相同"],
-    ["F", "（本週無）", "—", "F 本週做 F9 校園 Graph 資料與介面設計，F9 的 BFS／Dijkstra 於第 12 週以 TDD 開發"],
+    ["E", "回溯搜尋", "R46", "2.3.2 範例：nodes 19、6 個可行解與 EXPECTED_PLANS 的課表相同"],
+    ["F", "窮舉搜尋", "R45", "2.3.2 範例：nodes 31、checked 16、6 個可行解與 EXPECTED_PLANS 的課表相同"],
 ]
 
 TDD_RECORDS = [
@@ -246,8 +245,8 @@ TDD_RECORDS = [
     ["B", "解集合比對（R48）", "待填", "待填", "待填", "未開始"],
     ["C", "剪枝判斷（R46）", "待填", "待填", "待填", "未開始"],
     ["D", "比較表輸出（R52）", "待填", "待填", "待填", "未開始"],
-    ["E", "窮舉搜尋（R45）", "待填", "待填", "待填", "未開始"],
     ["E", "回溯搜尋（R46）", "待填", "待填", "待填", "未開始"],
+    ["F", "窮舉搜尋（R45）", "待填", "待填", "待填", "未開始"],
 ]
 
 MEETING_QUESTIONS = [
@@ -352,7 +351,7 @@ def section_system() -> list:
         *items(["兩者的可行解集合相同，都是 V4.0 2.3.2 的 6 個課表（R48）。",
                 "窮舉不剪枝，走完整棵樹：5 層共 31 個節點，最底層 16 個組合逐一完整檢查。",
                 "回溯少走 12 個節點；最底層只到達 6 個，正好都是可行解，被排除的 10 組在中途就停下。",
-                "此範例作為 E 兩個 TDD 測試的預期結果，也是 C、B、D 測試的資料來源。"]),
+                "此範例作為 F（窮舉）與 E（回溯）TDD 測試的預期結果，也是 C、B、D 測試的資料來源。兩人的測試都與 tests/f7_data.py 的 EXPECTED_PLANS 比對，不互相等待；兩者的解集合是否一致由 B 的 compare_solutions 與效能實驗檢查。"]),
         P("2.3.3 需求／設計修改紀錄 (Change Log)", "h3"),
         table(CHANGES, [14, 12, 24, 30, 20]),
         PageBreak(),
@@ -410,8 +409,8 @@ def section_pm() -> list:
                    ["B", "資料管理", "8、12、16 門實驗資料；比對完整解集合、協助計時", "解集合比對／檢視 C"],
                    ["C", "選課限制", "剪枝判斷；檢查限制與剪枝是否正確；邊界測試", "剪枝判斷／檢視 D"],
                    ["D", "課表活動", "比較表與課表結果顯示", "比較表輸出／檢視 E"],
-                   ["E（副組長）", "搜尋效能", "窮舉、回溯與節點計數；抽出共同前處理；find_schedules 改用 D、C 的函式", "窮舉、回溯／檢視 A"],
-                   ["F", "路徑與事件", "F9 校園 Graph 資料（至少 10 棟建築、15 條路線）與介面設計", "（本週無）／檢視 B"]]
+                   ["E（副組長）", "搜尋效能", "回溯與節點計數；抽出共同前處理；find_schedules 改用 D、C 的函式", "回溯搜尋／檢視 A"],
+                   ["F", "路徑與事件", "窮舉與節點計數；F9 校園 Graph 資料（至少 10 棟建築、15 條路線）與介面設計", "窮舉搜尋／檢視 B"]]
     return [
         P("4. 專案管理 (Project Management)", "h1"),
         P("4.1 工作分解表 (Work Breakdown Structure)", "h2"),
@@ -419,7 +418,7 @@ def section_pm() -> list:
         task("5.1", "架構檢視與規格", "檢視 F7 搜尋，訂定 R44～R53、SearchRun 與人工預期解。", 1, "A（全員確認）"),
         task("5.2", "實驗資料", "8、12、16 門三組資料。", 1, "B"),
         task("5.3", "剪枝與比對", "剪枝判斷、解集合比對，以 TDD 開發。", 1, "C、B"),
-        task("5.4", "兩種搜尋", "窮舉、回溯與節點計數，以 TDD 開發。", 3, "E"),
+        task("5.4", "兩種搜尋", "窮舉、回溯與節點計數，以 TDD 開發。", 3, "F（窮舉）、E（回溯）"),
         task("5.5", "實驗與整合", "比較表、效能實驗、回歸測試、Code Review、規格書 V5.0。", 3, "D、A"),
         Spacer(1, 8),
         table(member_rows, [13, 14, 43, 30]),
