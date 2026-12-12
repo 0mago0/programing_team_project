@@ -8,6 +8,26 @@ from ..models import Course, TimeSlot
 from .types import SearchRequest
 
 
+def _has_time_conflict(partial: Sequence[Course], course: Course) -> bool:
+    occupied = {slot for chosen in partial for slot in chosen.time_slots}
+    return any(slot in occupied for slot in course.time_slots)
+
+
+def _exceeds_credits(partial: Sequence[Course], course: Course, max_credits: int) -> bool:
+    return sum(chosen.credits for chosen in partial) + course.credits > max_credits
+
+
+def _hits_forbidden(course: Course, forbidden: Sequence[TimeSlot]) -> bool:
+    forbidden_set = set(forbidden)
+    return any(slot in forbidden_set for slot in course.time_slots)
+
+
+def _is_full(course: Course, catalog: SchoolCatalog | None) -> bool:
+    if catalog is not None and course.course_id in catalog.courses:
+        return remaining_seats(catalog, course.course_id) <= 0
+    return course.capacity <= 0
+
+
 def can_extend(
     partial: Sequence[Course],
     course: Course,
@@ -22,21 +42,9 @@ def can_extend(
         max_credits = request_or_max
         forbidden = ()
 
-    occupied = {slot for chosen in partial for slot in chosen.time_slots}
-    if any(slot in occupied for slot in course.time_slots):
-        return False
-
-    if sum(chosen.credits for chosen in partial) + course.credits > max_credits:
-        return False
-
-    forbidden_set = set(forbidden)
-    if any(slot in forbidden_set for slot in course.time_slots):
-        return False
-
-    if catalog is not None and course.course_id in catalog.courses:
-        if remaining_seats(catalog, course.course_id) <= 0:
-            return False
-    elif course.capacity <= 0:
-        return False
-
-    return True
+    return not (
+        _has_time_conflict(partial, course)
+        or _exceeds_credits(partial, course, max_credits)
+        or _hits_forbidden(course, forbidden)
+        or _is_full(course, catalog)
+    )
