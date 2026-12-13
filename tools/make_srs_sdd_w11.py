@@ -517,8 +517,7 @@ print(format_comparison([a, b]))'''),
         ]),
         P("本次 Iteration 遇到哪些問題？（Problems）", "label"),
         *items([
-            "1. 網頁上傳時曾把檔案放錯資料夾（tests/compare.py、campus_planner/compare.py），之後刪除。",
-            "2. 16 門窮舉也只需約 0.1 秒，實驗資料無法自然觸發超時；超時邏輯改以假時鐘與 time_limit = 0 測試。",
+            "1. 16 門窮舉也只需約 0.1 秒，實驗資料無法自然觸發超時；超時邏輯改以假時鐘與 time_limit = 0 測試。",
         ]),
         P("下一次 Iteration 如何改善？（Improvements）", "label"),
         *items([
