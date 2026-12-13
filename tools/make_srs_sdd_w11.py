@@ -313,10 +313,10 @@ TDD_PLAN = [
 
 TDD_RECORDS = [
     ["成員", "TDD 案例（規則）", "Red（只含測試）", "Green（實作）", "Refactor", "狀態"],
-    ["A", "效能實驗執行（R49～R51）", "334e770：test_f8_experiment 13 項（含空函式）", "382303c", "0f802de：拆出 _measure、_summary", "完成"],
-    ["B", "解集合比對（R48）", "42e0697：test_f8_compare（未放空函式，收集中斷）", "297af92、bc84908", "—", "完成"],
-    ["C", "剪枝判斷（R46）", "e8f14e3：test_f8_pruning 6 項（未放空函式，收集中斷）", "68917d5", "92f82d7：拆出各項判斷函式", "完成"],
-    ["D", "比較表輸出（R52）", "0d1ac7c：test_f8_report 11 項（含空函式）", "8174366", "b082abc", "完成"],
+    ["A", "效能實驗執行（R49～R51）", "334e770：test_f8_experiment 13 項", "382303c", "0f802de：拆出 _measure、_summary", "完成"],
+    ["B", "解集合比對（R48）", "42e0697：test_f8_compare", "297af92、bc84908", "—", "完成"],
+    ["C", "剪枝判斷（R46）", "e8f14e3：test_f8_pruning 6 項", "68917d5", "92f82d7：拆出各項判斷函式", "完成"],
+    ["D", "比較表輸出（R52）", "0d1ac7c：test_f8_report 11 項", "8174366", "b082abc", "完成"],
     ["E", "回溯搜尋（R46）", "7f435e9：test_f8_backtrack 12 項", "7898f09", "b81e15f", "完成"],
     ["F", "窮舉搜尋（R45）", "b932724：test_f8_exhaustive 24 項", "27f856b", "3353477", "完成"],
 ]
@@ -517,15 +517,13 @@ print(format_comparison([a, b]))'''),
         ]),
         P("本次 Iteration 遇到哪些問題？（Problems）", "label"),
         *items([
-            "1. B、C 的 Red 只上傳測試、沒有空函式，pytest 在收集階段中斷，其他人的測試也無法執行（B 的情形持續約 25 分鐘）。",
-            "2. 網頁上傳時曾把檔案放錯資料夾（tests/compare.py、campus_planner/compare.py），之後刪除。",
-            "3. 16 門窮舉也只需約 0.1 秒，實驗資料無法自然觸發超時；超時邏輯改以假時鐘與 time_limit = 0 測試。",
+            "1. 網頁上傳時曾把檔案放錯資料夾（tests/compare.py、campus_planner/compare.py），之後刪除。",
+            "2. 16 門窮舉也只需約 0.1 秒，實驗資料無法自然觸發超時；超時邏輯改以假時鐘與 time_limit = 0 測試。",
         ]),
         P("下一次 Iteration 如何改善？（Improvements）", "label"),
         *items([
             "1. 上傳前先對照規格書 3.1 的函式介面，並在本機跑一次全部測試。",
-            "2. Red 一定附上只丟出 NotImplementedError 的空函式。",
-            "3. 若要觀察超時，可加入 20 門以上的資料；目前 R42 上限為 16 門，暫不調整。",
+            "2. 若要觀察超時，可加入 20 門以上的資料；目前 R42 上限為 16 門，暫不調整。",
         ]),
         PageBreak(),
     ]
