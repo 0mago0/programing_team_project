@@ -3,8 +3,8 @@
 用法：python tools/make_srs_sdd_w11.py
 輸出：docs/03_週報/第11週_系統需求設計規格書.pdf
 
-目前完成階段 1：架構檢視、F8 共用介面與規則 R44～R53（草案，待第 11 週會議確認）。
-TDD 紀錄、效能實驗、Code Review、Iteration Review 與會議紀錄先標「待填」，依進度補上。
+R44～R53 已於第 11 週會議確認；TDD 紀錄、效能實驗（讀取 docs/03_週報/第11週_效能實驗結果.md）、
+Iteration Review 與會議紀錄依目前進度填寫。
 版面與共用函式沿用 make_srs_sdd.py、make_srs_sdd_w8.py。
 """
 from __future__ import annotations
@@ -21,7 +21,9 @@ from make_srs_sdd import (  # noqa: E402
     BLUE_BG, FRAME_W, P, SpecDoc, _actor, _arrow, _box, _text, _uc,
     code_block, esc, items, run, table, terminal_block,
 )
-from reportlab.graphics.shapes import Drawing, Ellipse, Line, Rect  # noqa: E402
+from reportlab.graphics.charts.barcharts import VerticalBarChart  # noqa: E402
+from reportlab.graphics.charts.legends import Legend  # noqa: E402
+from reportlab.graphics.shapes import Drawing, Ellipse, Line, Rect, String  # noqa: E402
 from reportlab.lib import colors  # noqa: E402
 from reportlab.lib.styles import ParagraphStyle  # noqa: E402
 from reportlab.platypus import KeepTogether, NextPageTemplate, PageBreak, Spacer  # noqa: E402
@@ -30,17 +32,78 @@ from reportlab.platypus.tableofcontents import TableOfContents  # noqa: E402
 ROOT = base.ROOT
 OUTPUT = ROOT / "docs" / "03_週報" / "第11週_系統需求設計規格書.pdf"
 PHOTO = ROOT / "docs" / "05_會議" / "第11週_團隊討論照片.jpg"
-DATE = "2026/12/11"
+DATE = "2026/12/13"
 w8.WEEK_SINCE = "2026-12-07"
-STATUS = "草案"     # 第 11 週會議確認後改為「已確認」
+STATUS = "已確認"
 
 # B 的 credits.py 還沒進到本機的 git 時，學分上下限的測試找不到模組，先排除並註明
 CREDITS_PENDING = not subprocess.run(["git", "ls-files", "campus_planner/search/credits.py"], cwd=ROOT,
                                      capture_output=True, encoding="utf-8").stdout.strip()
 PYTEST_NOTE = ""
+RESULTS = ROOT / "docs" / "03_週報" / "第11週_效能實驗結果.md"
 if CREDITS_PENDING:
     os.environ["PYTEST_ADDOPTS"] = "--ignore=tests/test_f7_credits.py"
     PYTEST_NOTE = "（B 的 credits.py 尚未合併進本版，以下結果暫不包含 test_f7_credits.py）"
+
+
+def experiment_rows() -> tuple[list[str], list[list[str]], list[str]]:
+    """讀取 tools/run_f8_experiment.py 輸出的結果檔：回傳（說明行, 表格列含表頭, 原始表格行）。"""
+    lines = RESULTS.read_text(encoding="utf-8").splitlines()
+    notes = [line[2:] for line in lines if line.startswith("- ")]
+    table_lines = [line for line in lines if line.startswith("|") and not line.startswith("|---")]
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in table_lines]
+    return notes, rows, table_lines
+
+
+def _by_algorithm(rows: list[list[str]], column: int) -> dict[str, list[float]]:
+    data: dict[str, list[float]] = {}
+    for row in rows[1:]:
+        data.setdefault(row[1], []).append(float(row[column]))
+    return data
+
+
+def bar_chart(rows: list[list[str]], column: int, title: str, unit: str) -> Drawing:
+    """門數 vs 指定欄位的長條圖（窮舉與回溯並排，R52）。"""
+    sizes = list(dict.fromkeys(row[0] for row in rows[1:]))
+    data = _by_algorithm(rows, column)
+    d = Drawing(FRAME_W / 2 - 6, 190)
+    chart = VerticalBarChart()
+    chart.x, chart.y, chart.width, chart.height = 42, 38, FRAME_W / 2 - 70, 118
+    chart.data = list(data.values())
+    chart.categoryAxis.categoryNames = [f"{size} 門" for size in sizes]
+    chart.categoryAxis.labels.fontName = chart.valueAxis.labels.fontName = "KAI"
+    chart.categoryAxis.labels.fontSize = chart.valueAxis.labels.fontSize = 7
+    chart.valueAxis.valueMin = 0
+    chart.barLabelFormat = "%g"
+    chart.barLabels.fontName, chart.barLabels.fontSize, chart.barLabels.nudge = "KAI", 6, 6
+    for i, color in enumerate((colors.HexColor("#C55A11"), colors.HexColor("#5B9BD5"))):
+        chart.bars[i].fillColor = color
+    d.add(chart)
+    d.add(String((FRAME_W / 2 - 6) / 2, 176, title, fontName="JHB", fontSize=9, textAnchor="middle"))
+    d.add(String(4, 162, unit, fontName="KAI", fontSize=7))
+    legend = Legend()
+    legend.x, legend.y, legend.fontName, legend.fontSize = 70, 14, "KAI", 7
+    legend.alignment, legend.columnMaximum, legend.dx, legend.dy = "right", 1, 8, 6
+    legend.colorNamePairs = [(chart.bars[i].fillColor, name) for i, name in enumerate(data)]
+    d.add(legend)
+    return d
+
+
+def experiment_findings(rows: list[list[str]]) -> list[str]:
+    nodes, times = _by_algorithm(rows, 2), _by_algorithm(rows, 4)
+    (ex_name, ex_nodes), (bt_name, bt_nodes) = nodes.items()
+    ex_t, bt_t = times[ex_name], times[bt_name]
+    sizes = list(dict.fromkeys(row[0] for row in rows[1:]))
+    ratio = "、".join(f"{s} 門 {b / e:.0%}" for s, e, b in zip(sizes, ex_nodes, bt_nodes))
+    speed = "、".join(f"{s} 門 {e / b:.1f} 倍" for s, e, b in zip(sizes, ex_t, bt_t))
+    same = all(row[7] == "一致" for row in rows[1:])
+    return [
+        f"1. 兩種方法在三組資料的可行解數相同，解集合比對結果{'全部一致' if same else '有不一致'}（R48）。",
+        f"2. 窮舉節點數固定為 2^(n+1) - 1，門數每多 4 門約變為 16 倍；回溯的節點數只有窮舉的 {ratio}，門數越多剪掉的比例越大。",
+        f"3. 回溯的平均時間比窮舉快：{speed}。時間的成長趨勢與節點數一致。",
+        "4. 16 門窮舉也遠低於 10 秒上限，本次實驗沒有超時；超時處理已用假時鐘（A）與 time_limit = 0（C 的邊界測試）驗證。",
+        "5. 時間為同一台電腦的實測值，每次執行會有少許差異；節點數與可行解數每次都相同。",
+    ]
 
 
 # ---------- 圖 ----------
@@ -102,6 +165,14 @@ def architecture_diagram() -> Drawing:
     _arrow(d, 270, 132, 295, 107)
     _arrow(d, 230, 132, 230, 52)
     _arrow(d, 330, 36, 439, 36)
+    return d
+
+
+def _side_by_side(left: Drawing, right: Drawing) -> Drawing:
+    d = Drawing(FRAME_W, max(left.height, right.height))
+    d.add(left)
+    right.translate(FRAME_W / 2 + 6, 0)
+    d.add(right)
     return d
 
 
@@ -219,14 +290,15 @@ FILES = [
     ["檔案", "內容", "負責", "狀態"],
     ["campus_planner/search/types.py", "新增 SearchRun、DEFAULT_TIME_LIMIT、EXHAUSTIVE／BACKTRACK", "A", "已完成"],
     ["tests/test_f8_types.py", "SearchRun 預設值（4 項）", "A", "已完成"],
-    ["tests/f8_data.py", "8、12、16 門實驗資料（R51）", "B", "未開始"],
-    ["search/pruning.py ＋ tests/test_f8_pruning.py", "can_extend", "C", "未開始"],
-    ["search/exhaustive.py ＋ tests/test_f8_exhaustive.py", "exhaustive_search", "F", "未開始"],
-    ["search/backtrack.py ＋ tests/test_f8_backtrack.py", "backtrack_search", "E", "未開始"],
-    ["search/compare.py ＋ tests/test_f8_compare.py", "compare_solutions", "B", "未開始"],
-    ["search/report.py ＋ tests/test_f8_report.py", "format_comparison", "D", "未開始"],
-    ["search/experiment.py ＋ tests/test_f8_experiment.py", "run_experiment", "A", "未開始"],
-    ["tests/test_f8_edge_c.py", "無解、0 門選修、超時等邊界情境（非 TDD）", "C", "未開始"],
+    ["tests/f8_data.py", "8、12、16 門實驗資料（R51）", "B", "已完成"],
+    ["search/pruning.py ＋ tests/test_f8_pruning.py", "can_extend", "C", "已完成"],
+    ["search/exhaustive.py ＋ tests/test_f8_exhaustive.py", "exhaustive_search", "F", "已完成"],
+    ["search/backtrack.py ＋ tests/test_f8_backtrack.py", "backtrack_search", "E", "已完成"],
+    ["search/compare.py ＋ tests/test_f8_compare.py", "compare_solutions", "B", "介面修正中（見 3.4）"],
+    ["search/report.py ＋ tests/test_f8_report.py", "format_comparison", "D", "已完成"],
+    ["search/experiment.py ＋ tests/test_f8_experiment.py", "run_experiment", "A", "已完成"],
+    ["tests/test_f8_edge_c.py", "無解、0 門選修、超時等邊界情境（非 TDD）", "C", "已完成"],
+    ["tools/run_f8_experiment.py", "實際執行效能實驗，輸出比較表（非 TDD，R53）", "A", "已完成"],
 ]
 
 TDD_PLAN = [
@@ -241,12 +313,12 @@ TDD_PLAN = [
 
 TDD_RECORDS = [
     ["成員", "TDD 案例（規則）", "Red（只含測試）", "Green（實作）", "Refactor", "狀態"],
-    ["A", "效能實驗執行（R49～R51）", "待填", "待填", "待填", "未開始"],
-    ["B", "解集合比對（R48）", "待填", "待填", "待填", "未開始"],
-    ["C", "剪枝判斷（R46）", "待填", "待填", "待填", "未開始"],
-    ["D", "比較表輸出（R52）", "待填", "待填", "待填", "未開始"],
-    ["E", "回溯搜尋（R46）", "待填", "待填", "待填", "未開始"],
-    ["F", "窮舉搜尋（R45）", "待填", "待填", "待填", "未開始"],
+    ["A", "效能實驗執行（R49～R51）", "334e770：test_f8_experiment 13 項（含空函式）", "382303c", "0f802de：拆出 _measure、_summary", "完成"],
+    ["B", "解集合比對（R48）", "42e0697：test_f8_compare（未放空函式，收集中斷）", "297af92、bc84908", "—", "介面與規格不符，修正中"],
+    ["C", "剪枝判斷（R46）", "e8f14e3：test_f8_pruning 6 項（未放空函式，收集中斷）", "68917d5", "92f82d7：拆出各項判斷函式", "完成"],
+    ["D", "比較表輸出（R52）", "0d1ac7c：test_f8_report 11 項（含空函式）", "8174366", "b082abc", "完成"],
+    ["E", "回溯搜尋（R46）", "7f435e9：test_f8_backtrack 12 項", "7898f09", "b81e15f", "完成"],
+    ["F", "窮舉搜尋（R45）", "b932724：test_f8_exhaustive 24 項", "27f856b", "3353477", "完成"],
 ]
 
 MEETING_QUESTIONS = [
@@ -256,10 +328,35 @@ MEETING_QUESTIONS = [
     "4. F8 只比較可行解集合，不排序、不計分（R47），排名仍交給 F7。",
 ]
 
+MEETING = [
+    ["日期／地點", "2026/12/08（二）18:00｜科研大樓一樓"],
+    ["出席", "A、B、C、D、E、F（全員出席）"],
+    ["討論事項", "1. 第 11 週 F8 搜尋演算法比較：窮舉與回溯的範圍、節點與時間的定義。\n"
+                "2. 規則 R44～R53 草案與 3.1 節的 4 個待確認問題。\n3. 每人的 TDD 函式與非 TDD 檔案。"],
+    ["工作分配", "A：SearchRun 介面、規格書 V5.0、run_experiment（TDD）、效能實驗、回歸測試。\n"
+                "B：f8_data.py 實驗資料、compare_solutions（TDD）。\nC：can_extend（TDD）、邊界與錯誤測試。\n"
+                "D：format_comparison（TDD）。\nE：prepare_search 共用前處理、backtrack_search（TDD）。\n"
+                "F：exhaustive_search（TDD）。"],
+    ["決議", "1. R44～R53 依草案通過：節點含起點、另記完整檢查組合數；時間上限 10 秒、每組重複 3 次取平均。\n"
+            "2. 剪枝以衝堂、超過上限、達不到下限為主；F8 只比較可行解集合，不排序、不計分。\n"
+            "3. Red 階段先放只丟出 NotImplementedError 的空函式，避免 pytest 收集中斷。\n"
+            "4. Code Review 對象沿用 A→F、B→C、C→D、D→E、E→A、F→B。"],
+    ["下週目標", "第 12 週 F9 校園移動路徑規劃；完成 compare_solutions 介面修正、回溯改用 C 的 can_extend 與本週 Code Review。"],
+]
+
+REVIEW_A = [
+    ["#", "A 檢視 F：search/exhaustive.py", "建議／處理狀態"],
+    ["1", "節點數 2^(n+1) - 1、完整檢查 2^n 組，與 2.3.2 範例（31、16）及 8／12／16 門資料一致；24 項測試通過。", "無需修改。"],
+    ["2", "time_limit 預設為 None（不限時），與 3.1 介面「time_limit=10」及 R50 不同。run_experiment 一律傳入上限，實驗不受影響。", "建議預設改為 DEFAULT_TIME_LIMIT；待 F 回應。"],
+    ["3", "commit 作者名稱顯示為 memberA，與 A 的帳號容易混淆。", "建議 F 設定自己的 git user.name。"],
+]
+
 CHANGES = [
     ["日期", "項目", "修改前（第 10 週）", "修改後（第 11 週）", "原因"],
     ["2026/12/11", "資料結構", "只有 F7 的 SearchResult", "新增 SearchRun（可行解集合、節點數、時間、是否完成）", "F8 兩種方法要記錄並比較同樣的數據"],
     ["2026/12/11", "搜尋前處理", "R32 檢查與 F5 篩選寫在 find_schedules 內", "抽出共用，F7、窮舉、回溯都使用（R44，E 負責）", "確保三者搜尋的候選完全相同"],
+    ["2026/12/12", "剪枝判斷", "can_extend 只檢查衝堂與學分上限", "C 另加禁止時段與額滿檢查，可傳入 SearchRequest 或學分上限", "單獨使用時也安全；F8 流程中已由 F5 排除，不影響結果"],
+    ["2026/12/13", "實驗執行", "—", "run_experiment 以 run_experiment 自己的時鐘計時，一次超時就不再重複", "R49、R50；時間不受搜尋內部計時方式影響"],
 ]
 
 FEATURES = [
@@ -271,7 +368,7 @@ FEATURES = [
     ["F5 多條件課程篩選", "測試通過", "F8 的共同前處理（R44）"],
     ["F6 資料儲存與系統測試", "測試通過", ""],
     ["F7 最佳課表搜尋", "測試通過", "系統 v1.1 選單選項 10"],
-    ["F8 搜尋演算法比較", "開發中", "階段 1 完成：介面與規則 R44～R53（草案）"],
+    ["F8 搜尋演算法比較", "測試通過", "兩種搜尋、剪枝、比較表、效能實驗完成；compare_solutions 介面修正中"],
     ["F9 校園移動路徑規劃", "設計中", "F 本週設計 Graph 資料與介面，第 12 週實作"],
     ["F10 動態事件與重新規劃", "未開始", "第 14 週（F）"],
     ["F11 AI 輔助測試與品質改善", "未開始", "第 15 週"],
@@ -301,7 +398,7 @@ def section_intro() -> list:
         P("1.1 目標 (Purpose)", "h2"),
         P("本文件為 V5.0，描述第 11 週（Iteration 5A）的 F8 搜尋演算法比較：以相同輸入分別用窮舉搜尋與回溯搜尋找出全部可行課表，"
           "記錄搜尋節點數、執行時間與可行解數量，驗證兩者的可行解集合一致，並比較候選課程 8、12、16 門時的效能。F1～F7 見 V1.0～V4.0。"),
-        P("目前完成階段 1：架構檢視、F8 共用資料結構與規則 R44～R53。規則為草案，待第 11 週會議確認後依第 3.2 節的分配進行 TDD 實作。"),
+        P("規則 R44～R53 已於 12/08 會議確認，各成員依第 3.2 節的分配以 TDD 完成實作；第 3.3 節為 8、12、16 門的效能實驗結果。"),
         P("1.2 系統名稱 (Identification)", "h2"),
         P("校園選課與課表規劃系統（Campus Course Registration and Timetable Planning System），套件 campus_planner，目前版本 v1.1。"),
         P("1.3 概觀 (Overview)", "h2"),
@@ -340,7 +437,7 @@ def section_system() -> list:
         P("作業要求實作窮舉與回溯、記錄節點數、時間與可行解數、驗證解集合一致、比較 8／12／16 門，並在窮舉過久時設定時間上限。"
           "節點與時間的算法、剪枝條件、上限秒數由團隊訂定："),
         table(RULES, [8, 13, 67, 12]), Spacer(1, 6),
-        P("會議待確認：", "label"),
+        P("會議討論的問題（12/08 會議均依草案通過，見附錄 E）：", "label"),
         *items(MEETING_QUESTIONS),
         P("2.3.2 範例與人工預期解 (Worked Example)", "h3"),
         P("沿用 V4.0 的範例：必修 M1，候選選修 E1～E5，學分 6～8。E5 額滿由 F5 事先排除，剩 E1～E4 四門，依此順序決定選或不選。"
@@ -360,6 +457,7 @@ def section_system() -> list:
 
 def section_design() -> list:
     rows, summary = w8.test_table()
+    exp_notes, exp_rows, _ = experiment_rows()
     return [
         P("3. 軟體設計 (Software Design)", "h1"),
         P("3.1 函式功能介面 (Functionality Interface)", "h2"),
@@ -378,7 +476,7 @@ class SearchRun:                       # 見 2.2.1
         table(INTERFACE, [44, 46, 10]), Spacer(1, 6),
         P("檔案配置：", "label"),
         table(FILES, [38, 38, 9, 15]), Spacer(1, 6),
-        P("使用範例（預計）", "label"),
+        P("使用範例", "label"),
         code_block('''request = SearchRequest(required=["M1"], electives=["E1", "E2", "E3", "E4", "E5"],
                         min_credits=6, max_credits=8)
 a = exhaustive_search(catalog, request)      # a.nodes == 31, a.checked == 16, a.count == 6
@@ -394,9 +492,44 @@ print(format_comparison([a, b]))'''),
         P(f"目前的自動化測試統計：{esc(summary)}{esc(PYTEST_NOTE)}。", "item"),
         table(rows, [40, 15, 15, 15, 15]), Spacer(1, 6),
         P("3.3 效能實驗（初稿）(Performance Experiment)", "h2"),
-        P("依 R49～R52，在同一台電腦上對 8、12、16 門三組資料各跑兩種方法 3 次。結果表與圖表待實驗完成後填入（A 負責）。"),
+        P("依 R49～R52，用 run_experiment 對 tests/f8_data.py 的 8、12、16 門資料各跑兩種方法 3 次，"
+          "再以 format_comparison 輸出比較表（執行：python tools/run_f8_experiment.py）。"),
+        *items(exp_notes),
+        table(exp_rows, [8, 9, 11, 14, 16, 11, 11, 13]), Spacer(1, 6),
+        KeepTogether([
+            _side_by_side(bar_chart(exp_rows, 4, "門數 vs 平均時間", "毫秒"),
+                          bar_chart(exp_rows, 2, "門數 vs 節點數", "節點")),
+            P("圖三、效能比較（左：平均時間；右：節點數）", "caption"),
+        ]),
+        P("分析：", "label"),
+        *items(experiment_findings(exp_rows)),
         P("3.4 專案審查 (Iteration Review 5A)", "h2"),
-        P("待第 11 週結束時填寫：完成的工作、未完成的工作、遇到的問題、下一次 Iteration 的改善。"),
+        P("本次 Iteration 完成了哪些功能？（Completed Work）", "label"),
+        *items([
+            "1. 檢視 F7 架構，訂定 F8 規則 R44～R53、SearchRun 與人工預期解，經 12/08 會議確認。",
+            "2. 窮舉搜尋（F）、回溯搜尋（E）、剪枝判斷（C）、比較表輸出（D）、效能實驗執行（A）以 TDD 完成。",
+            "3. 共用前處理 prepare_search（E）：F7、窮舉、回溯三者的候選選修完全相同。",
+            "4. 8、12、16 門實驗資料（B）與邊界、錯誤測試（C）；效能實驗結果見 3.3，兩種方法解集合一致。",
+        ]),
+        P("哪些工作尚未完成？（Incomplete Work）", "label"),
+        *items([
+            "1. B 上傳的 compare_solutions 參數為課程清單、回傳 bool，與 3.1 的介面（兩個 SearchRun → 兩個差集）不符；"
+            "本版的回歸測試使用依 3.1 介面修正後的版本，待 B 更新上傳。",
+            "2. E 的回溯搜尋仍使用自己的 _can_extend（C 的 pruning.py 當時尚未上傳），下週改用 C 的 can_extend。",
+            "3. 本週 Code Review 尚未全部完成。",
+        ]),
+        P("本次 Iteration 遇到哪些問題？（Problems）", "label"),
+        *items([
+            "1. B、C 的 Red 只上傳測試、沒有空函式，pytest 在收集階段中斷，其他人的測試也無法執行（B 的情形持續約 25 分鐘）。",
+            "2. 網頁上傳時曾把檔案放錯資料夾（tests/compare.py、campus_planner/compare.py），之後刪除。",
+            "3. 16 門窮舉也只需約 0.1 秒，實驗資料無法自然觸發超時；超時邏輯改以假時鐘與 time_limit = 0 測試。",
+        ]),
+        P("下一次 Iteration 如何改善？（Improvements）", "label"),
+        *items([
+            "1. 上傳前先對照規格書 3.1 的函式介面，並在本機跑一次全部測試。",
+            "2. Red 一定附上只丟出 NotImplementedError 的空函式。",
+            "3. 若要觀察超時，可加入 20 門以上的資料；目前 R42 上限為 16 門，暫不調整。",
+        ]),
         PageBreak(),
     ]
 
@@ -423,7 +556,7 @@ def section_pm() -> list:
         Spacer(1, 8),
         table(member_rows, [13, 14, 43, 30]),
         Spacer(1, 10),
-        KeepTogether([wbs_diagram(), P("圖三、工作分解結構圖（Iteration 5A）", "caption")]),
+        KeepTogether([wbs_diagram(), P("圖四、工作分解結構圖（Iteration 5A）", "caption")]),
         P("4.2 版本控管 (Version Control)", "h2"),
         P("Git Repository：https://github.com/0mago0/programing_team_project"),
         P("本週主要 Commit 與負責成員：", "label"),
@@ -452,16 +585,17 @@ def section_end() -> list:
         P("References", "h1"), *items(refs), PageBreak(),
         P("Appendix", "h1"),
         P("A. 功能完成表", "label"), table(FEATURES, [26, 14, 60]), Spacer(1, 8),
-        P("B. TDD 紀錄", "label"), table(TDD_RECORDS, [7, 22, 21, 14, 18, 18]), Spacer(1, 4),
+        P("B. TDD 紀錄", "label"), table(TDD_RECORDS, [6, 18, 30, 14, 18, 14]), Spacer(1, 4),
         P("各成員的 Red 失敗與 Green 通過畫面收錄於個人報告。", "item"), Spacer(1, 8),
         P("C. Code Review 紀錄", "label"),
-        P("本週檢視對象為 A→F、B→C、C→D、D→E、E→A、F→B，待填。"), Spacer(1, 8),
+        P("本週檢視對象為 A→F、B→C、C→D、D→E、E→A、F→B。A 檢視 F 的窮舉搜尋如下；其他成員完成後補入。"),
+        table(REVIEW_A, [6, 44, 50]), Spacer(1, 8),
         P("D. 自動化測試結果（回歸測試）", "label"),
         *([P(esc(PYTEST_NOTE), "item")] if PYTEST_NOTE else []),
         terminal_block("$ python -m pytest -q\n" + run(["-m", "pytest", "-q", "-p", "no:cacheprovider"])),
         Spacer(1, 8),
         P("E. 團隊會議紀錄與討論照片", "label"),
-        P("第 11 週會議紀錄待填（日期、地點、出席、討論事項、工作分配、決議）。"), Spacer(1, 6),
+        table(MEETING, [18, 82], header=False), Spacer(1, 8),
         KeepTogether(photo),
     ]
 
