@@ -294,7 +294,7 @@ FILES = [
     ["search/pruning.py ＋ tests/test_f8_pruning.py", "can_extend", "C", "已完成"],
     ["search/exhaustive.py ＋ tests/test_f8_exhaustive.py", "exhaustive_search", "F", "已完成"],
     ["search/backtrack.py ＋ tests/test_f8_backtrack.py", "backtrack_search", "E", "已完成"],
-    ["search/compare.py ＋ tests/test_f8_compare.py", "compare_solutions", "B", "介面修正中（見 3.4）"],
+    ["search/compare.py ＋ tests/test_f8_compare.py", "compare_solutions", "B", "已完成"],
     ["search/report.py ＋ tests/test_f8_report.py", "format_comparison", "D", "已完成"],
     ["search/experiment.py ＋ tests/test_f8_experiment.py", "run_experiment", "A", "已完成"],
     ["tests/test_f8_edge_c.py", "無解、0 門選修、超時等邊界情境（非 TDD）", "C", "已完成"],
@@ -314,7 +314,7 @@ TDD_PLAN = [
 TDD_RECORDS = [
     ["成員", "TDD 案例（規則）", "Red（只含測試）", "Green（實作）", "Refactor", "狀態"],
     ["A", "效能實驗執行（R49～R51）", "334e770：test_f8_experiment 13 項（含空函式）", "382303c", "0f802de：拆出 _measure、_summary", "完成"],
-    ["B", "解集合比對（R48）", "42e0697：test_f8_compare（未放空函式，收集中斷）", "297af92、bc84908", "—", "介面與規格不符，修正中"],
+    ["B", "解集合比對（R48）", "42e0697：test_f8_compare（未放空函式，收集中斷）", "297af92、bc84908", "—", "完成"],
     ["C", "剪枝判斷（R46）", "e8f14e3：test_f8_pruning 6 項（未放空函式，收集中斷）", "68917d5", "92f82d7：拆出各項判斷函式", "完成"],
     ["D", "比較表輸出（R52）", "0d1ac7c：test_f8_report 11 項（含空函式）", "8174366", "b082abc", "完成"],
     ["E", "回溯搜尋（R46）", "7f435e9：test_f8_backtrack 12 項", "7898f09", "b81e15f", "完成"],
@@ -341,7 +341,7 @@ MEETING = [
             "2. 剪枝以衝堂、超過上限、達不到下限為主；F8 只比較可行解集合，不排序、不計分。\n"
             "3. Red 階段先放只丟出 NotImplementedError 的空函式，避免 pytest 收集中斷。\n"
             "4. Code Review 對象沿用 A→F、B→C、C→D、D→E、E→A、F→B。"],
-    ["下週目標", "第 12 週 F9 校園移動路徑規劃；完成 compare_solutions 介面修正、回溯改用 C 的 can_extend 與本週 Code Review。"],
+    ["下週目標", "第 12 週 F9 校園移動路徑規劃；完成本週 Code Review。"],
 ]
 
 REVIEW_A = [
@@ -368,7 +368,7 @@ FEATURES = [
     ["F5 多條件課程篩選", "測試通過", "F8 的共同前處理（R44）"],
     ["F6 資料儲存與系統測試", "測試通過", ""],
     ["F7 最佳課表搜尋", "測試通過", "系統 v1.1 選單選項 10"],
-    ["F8 搜尋演算法比較", "測試通過", "兩種搜尋、剪枝、比較表、效能實驗完成；compare_solutions 介面修正中"],
+    ["F8 搜尋演算法比較", "測試通過", "兩種搜尋、剪枝、比較表、效能實驗完成"],
     ["F9 校園移動路徑規劃", "設計中", "F 本週設計 Graph 資料與介面，第 12 週實作"],
     ["F10 動態事件與重新規劃", "未開始", "第 14 週（F）"],
     ["F11 AI 輔助測試與品質改善", "未開始", "第 15 週"],
@@ -513,10 +513,7 @@ print(format_comparison([a, b]))'''),
         ]),
         P("哪些工作尚未完成？（Incomplete Work）", "label"),
         *items([
-            "1. B 上傳的 compare_solutions 參數為課程清單、回傳 bool，與 3.1 的介面（兩個 SearchRun → 兩個差集）不符；"
-            "本版的回歸測試使用依 3.1 介面修正後的版本，待 B 更新上傳。",
-            "2. E 的回溯搜尋仍使用自己的 _can_extend（C 的 pruning.py 當時尚未上傳），下週改用 C 的 can_extend。",
-            "3. 本週 Code Review 尚未全部完成。",
+            "1. 本週 Code Review 尚未全部完成。",
         ]),
         P("本次 Iteration 遇到哪些問題？（Problems）", "label"),
         *items([
